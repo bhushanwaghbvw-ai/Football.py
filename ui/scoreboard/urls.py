@@ -20,4 +20,32 @@ urlpatterns = [
     path("admin/matches/", views.admin_match_list, name="admin_match_list"),
     path("admin/matches/create/", views.create_match, name="create_match"),
     path("admin/matches/<int:match_id>/edit/", views.edit_match, name="edit_match"),
+    path("admin/matches/<int:match_id>/history/", views.admin_match_history, name="admin_match_history"),
+    path(
+        "admin/matches/<int:match_id>/operations/",
+        views.admin_match_operations,
+        name="admin_match_operations",
+    ),
+    path(
+        "admin/matches/<int:match_id>/events/<int:event_id>/correct/",
+        views.admin_correct_event,
+        name="admin_correct_event",
+    ),
+    path("referee/matches/", views.referee_match_list, name="referee_match_list"),
+    path("referee/matches/<int:match_id>/", views.referee_match_detail, name="referee_match_detail"),
+    path(
+        "referee/matches/<int:match_id>/status/",
+        views.referee_update_status,
+        name="referee_update_status",
+    ),
+    path(
+        "referee/matches/<int:match_id>/goals/",
+        views.referee_record_goal,
+        name="referee_record_goal",
+    ),
+    path(
+        "referee/matches/<int:match_id>/events/<int:event_id>/correct/",
+        views.referee_correct_event,
+        name="referee_correct_event",
+    ),
 ]

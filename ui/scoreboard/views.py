@@ -9,10 +9,13 @@ from django.views.decorators.http import require_POST
 from scoreboard.api_client import api_detail, api_headers, api_url
 from scoreboard.forms import (
     CreateAccountForm,
+    EventCorrectionForm,
+    GoalForm,
     GroundForm,
     GroundUpdateForm,
     LoginForm,
     MatchForm,
+    MatchStatusForm,
     TeamForm,
     TeamUpdateForm,
     UpdateAccountForm,
@@ -479,4 +482,304 @@ def edit_match(request: HttpRequest, match_id: int) -> HttpResponse:
         request,
         "scoreboard/match_form.html",
         {"form": form, "is_edit": True, "match": match},
+    )
+
+
+@administrator_required
+def admin_match_history(request: HttpRequest, match_id: int) -> HttpResponse:
+    try:
+        response = _admin_get(request, f"/api/admin/matches/{match_id}/audit")
+    except requests.RequestException:
+        messages.error(request, "The audit service is unavailable. Please try again.")
+        return redirect("admin_match_list")
+    failure = _handle_api_get_error(request, response)
+    if failure is not None:
+        return failure
+    if response.status_code == 404:
+        messages.error(request, api_detail(response))
+        return redirect("admin_match_list")
+    return render(
+        request,
+        "scoreboard/audit_history.html",
+        {"audit_records": response.json(), "match_id": match_id},
+    )
+
+
+def _match_event_items(match: dict, team_choices: list[dict]) -> list[dict]:
+    event_items = []
+    for event in match["events"]:
+        item = dict(event)
+        if event["is_active"]:
+            item["correction_form"] = EventCorrectionForm(
+                teams=team_choices,
+                initial={
+                    "team_id": event["team_id"],
+                    "minute": event["minute"],
+                    "period": event["period"],
+                },
+            )
+        event_items.append(item)
+    return event_items
+
+
+@administrator_required
+def admin_match_operations(request: HttpRequest, match_id: int) -> HttpResponse:
+    try:
+        response = _admin_get(request, f"/api/admin/matches/{match_id}")
+    except requests.RequestException:
+        messages.error(request, "The match service is unavailable. Please try again.")
+        return redirect("admin_match_list")
+    failure = _handle_api_get_error(request, response)
+    if failure is not None:
+        return failure
+    match = response.json()
+    team_choices = [
+        {"id": match["home_team_id"], "name": match["home_team_name"]},
+        {"id": match["away_team_id"], "name": match["away_team_name"]},
+    ]
+    return render(
+        request,
+        "scoreboard/admin_match_operations.html",
+        {
+            "match": match,
+            "events": _match_event_items(match, team_choices),
+        },
+    )
+
+
+@role_required("referee")
+def referee_match_list(request: HttpRequest) -> HttpResponse:
+    try:
+        response = _admin_get(request, "/api/referee/matches")
+    except requests.RequestException:
+        messages.error(request, "The match service is unavailable. Please try again.")
+        matches = []
+    else:
+        failure = _handle_api_get_error(request, response)
+        if failure is not None:
+            return failure
+        if response.status_code != 200:
+            messages.error(request, api_detail(response))
+            matches = []
+        else:
+            matches = response.json()
+    return render(request, "scoreboard/referee_matches.html", {"matches": matches})
+
+
+@role_required("referee")
+def referee_match_detail(request: HttpRequest, match_id: int) -> HttpResponse:
+    try:
+        response = _admin_get(request, f"/api/referee/matches/{match_id}")
+    except requests.RequestException:
+        messages.error(request, "The match service is unavailable. Please try again.")
+        return redirect("referee_match_list")
+    if response.status_code == 401:
+        request.session.flush()
+        messages.error(request, "Your session has expired. Please sign in again.")
+        return redirect("login")
+    if response.status_code != 200:
+        messages.error(request, api_detail(response))
+        return redirect("referee_match_list")
+
+    match = response.json()
+    team_choices = [
+        {"id": match["home_team_id"], "name": match["home_team_name"]},
+        {"id": match["away_team_id"], "name": match["away_team_name"]},
+    ]
+    event_items = _match_event_items(match, team_choices)
+    status_choices = {
+        "scheduled": (("live", "Start match"),),
+        "live": (("paused", "Pause match"), ("completed", "Finish match")),
+        "paused": (("live", "Resume match"), ("completed", "Finish match")),
+    }.get(match["status"], ())
+    status_form = MatchStatusForm()
+    status_form.fields["status"].choices = status_choices
+    return render(
+        request,
+        "scoreboard/referee_match_detail.html",
+        {
+            "match": match,
+            "events": event_items,
+            "status_form": status_form,
+            "goal_form": GoalForm(teams=team_choices),
+        },
+    )
+
+
+def _match_operation_post(
+    request: HttpRequest,
+    match_id: int,
+    endpoint: str,
+    payload: dict,
+    detail_route: str,
+) -> HttpResponse:
+    try:
+        response = requests.post(
+            api_url(endpoint),
+            json=payload,
+            headers=api_headers(request),
+            timeout=5,
+        )
+    except requests.RequestException:
+        messages.error(request, "The match service is unavailable. No match change was saved.")
+        return redirect(detail_route, match_id=match_id)
+    if response.status_code == 401:
+        request.session.flush()
+        messages.error(request, "Your session has expired. Please sign in again.")
+        return redirect("login")
+    if response.status_code in (200, 201):
+        messages.success(request, "Match update saved.")
+    else:
+        messages.error(request, api_detail(response))
+    return redirect(detail_route, match_id=match_id)
+
+
+@role_required("referee")
+@require_POST
+def referee_update_status(request: HttpRequest, match_id: int) -> HttpResponse:
+    form = MatchStatusForm(request.POST)
+    if not form.is_valid():
+        messages.error(request, "Choose a valid match status.")
+        return redirect("referee_match_detail", match_id=match_id)
+    return _match_operation_post(
+        request,
+        match_id,
+        f"/api/matches/{match_id}/status",
+        form.cleaned_data,
+        "referee_match_detail",
+    )
+
+
+@role_required("referee")
+@require_POST
+def referee_record_goal(request: HttpRequest, match_id: int) -> HttpResponse:
+    match_response = None
+    try:
+        match_response = _admin_get(request, f"/api/referee/matches/{match_id}")
+    except requests.RequestException:
+        messages.error(request, "The match service is unavailable. No goal was recorded.")
+        return redirect("referee_match_list")
+    if match_response.status_code == 401:
+        request.session.flush()
+        messages.error(request, "Your session has expired. Please sign in again.")
+        return redirect("login")
+    if match_response.status_code != 200:
+        messages.error(request, api_detail(match_response))
+        return redirect("referee_match_list")
+    match = match_response.json()
+    teams = [
+        {"id": match["home_team_id"], "name": match["home_team_name"]},
+        {"id": match["away_team_id"], "name": match["away_team_name"]},
+    ]
+    form = GoalForm(request.POST, teams=teams)
+    if not form.is_valid():
+        messages.error(request, "Provide a valid participating team and goal time.")
+        return redirect("referee_match_detail", match_id=match_id)
+    payload = dict(form.cleaned_data)
+    payload["team_id"] = int(payload["team_id"])
+    payload["period"] = payload["period"].strip() or None
+    return _match_operation_post(
+        request,
+        match_id,
+        f"/api/matches/{match_id}/events",
+        payload,
+        "referee_match_detail",
+    )
+
+
+@role_required("referee")
+@require_POST
+def referee_correct_event(
+    request: HttpRequest,
+    match_id: int,
+    event_id: int,
+) -> HttpResponse:
+    try:
+        match_response = _admin_get(request, f"/api/referee/matches/{match_id}")
+    except requests.RequestException:
+        messages.error(request, "The match service is unavailable. No event change was saved.")
+        return redirect("referee_match_list")
+    if match_response.status_code == 401:
+        request.session.flush()
+        messages.error(request, "Your session has expired. Please sign in again.")
+        return redirect("login")
+    if match_response.status_code != 200:
+        messages.error(request, api_detail(match_response))
+        return redirect("referee_match_list")
+    match = match_response.json()
+    teams = [
+        {"id": match["home_team_id"], "name": match["home_team_name"]},
+        {"id": match["away_team_id"], "name": match["away_team_name"]},
+    ]
+    form = EventCorrectionForm(request.POST, teams=teams)
+    if not form.is_valid():
+        messages.error(request, "Provide a correction or removal reason and valid event details.")
+        return redirect("referee_match_detail", match_id=match_id)
+    cleaned = form.cleaned_data
+    payload = {
+        "reason": cleaned["reason"].strip(),
+        "remove": cleaned["remove"],
+    }
+    if not cleaned["remove"]:
+        if cleaned["team_id"]:
+            payload["team_id"] = int(cleaned["team_id"])
+        if cleaned["minute"] is not None:
+            payload["minute"] = cleaned["minute"]
+        if cleaned["period"]:
+            payload["period"] = cleaned["period"].strip()
+    return _match_operation_post(
+        request,
+        match_id,
+        f"/api/matches/{match_id}/events/{event_id}/correction",
+        payload,
+        "referee_match_detail",
+    )
+
+
+@administrator_required
+@require_POST
+def admin_correct_event(
+    request: HttpRequest,
+    match_id: int,
+    event_id: int,
+) -> HttpResponse:
+    try:
+        match_response = _admin_get(request, f"/api/admin/matches/{match_id}")
+    except requests.RequestException:
+        messages.error(request, "The match service is unavailable. No event change was saved.")
+        return redirect("admin_match_operations", match_id=match_id)
+    if match_response.status_code == 401:
+        request.session.flush()
+        messages.error(request, "Your session has expired. Please sign in again.")
+        return redirect("login")
+    if match_response.status_code != 200:
+        messages.error(request, api_detail(match_response))
+        return redirect("admin_match_list")
+    match = match_response.json()
+    teams = [
+        {"id": match["home_team_id"], "name": match["home_team_name"]},
+        {"id": match["away_team_id"], "name": match["away_team_name"]},
+    ]
+    form = EventCorrectionForm(request.POST, teams=teams)
+    if not form.is_valid():
+        messages.error(request, "Provide a correction or removal reason and valid event details.")
+        return redirect("admin_match_operations", match_id=match_id)
+    cleaned = form.cleaned_data
+    payload = {
+        "reason": cleaned["reason"].strip(),
+        "remove": cleaned["remove"],
+    }
+    if not cleaned["remove"]:
+        if cleaned["team_id"]:
+            payload["team_id"] = int(cleaned["team_id"])
+        if cleaned["minute"] is not None:
+            payload["minute"] = cleaned["minute"]
+        if cleaned["period"]:
+            payload["period"] = cleaned["period"].strip()
+    return _match_operation_post(
+        request,
+        match_id,
+        f"/api/matches/{match_id}/events/{event_id}/correction",
+        payload,
+        "admin_match_operations",
     )

@@ -1,0 +1,26 @@
+{% extends "scoreboard/base.html" %}
+
+{% block title %}Match audit history - Football Scoreboard{% endblock %}
+
+{% block content %}
+    <p><a href="{% url 'admin_match_list' %}">Back to matches</a></p>
+    <h1>Audit history for match {{ match_id }}</h1>
+    {% if audit_records %}
+        <ol>
+            {% for record in audit_records %}
+                <li>
+                    <h2>{{ record.operation }} by {{ record.actor_username }}</h2>
+                    <p>{{ record.created_at }} · {{ record.entity_type }} #{{ record.entity_id }}</p>
+                    {% if record.reason %}<p>Reason: {{ record.reason }}</p>{% endif %}
+                    <details>
+                        <summary>Before and after</summary>
+                        <pre>Before: {{ record.before_values }}
+After: {{ record.after_values }}</pre>
+                    </details>
+                </li>
+            {% endfor %}
+        </ol>
+    {% else %}
+        <p>No audit records are available for this match.</p>
+    {% endif %}
+{% endblock %}

@@ -2,7 +2,7 @@ from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 
 from app.config import get_settings
-from app.routes import auth, grounds_teams, health, matches, users
+from app.routes import auth, grounds_teams, health, match_operations, matches, users
 
 
 settings = get_settings()
@@ -25,3 +25,4 @@ app.include_router(auth.router)
 app.include_router(users.router)
 app.include_router(grounds_teams.router)
 app.include_router(matches.router)
+app.include_router(match_operations.router)

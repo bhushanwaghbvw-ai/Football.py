@@ -1,0 +1,37 @@
+{% extends "scoreboard/base.html" %}
+
+{% block title %}Match operations - Football Scoreboard{% endblock %}
+
+{% block content %}
+    <p><a href="{% url 'admin_match_list' %}">Back to matches</a></p>
+    <h1>{{ match.home_team_name }} {{ match.home_score }} - {{ match.away_score }} {{ match.away_team_name }}</h1>
+    <p>{{ match.ground_name }} · {{ match.scheduled_start_at }} · Status: {{ match.status }}</p>
+    <p><a href="{% url 'admin_match_history' match.id %}">View audit history</a></p>
+
+    <section aria-labelledby="events-heading">
+        <h2 id="events-heading">Match events</h2>
+        {% if events %}
+            {% for event in events %}
+                <article>
+                    <h3>{% if event.event_type == "goal" %}Goal{% else %}{{ event.event_type }}{% endif %}{% if event.minute != None %} — {{ event.minute }}'{% endif %}</h3>
+                    <p>
+                        {% if event.team_name %}{{ event.team_name }} · {% endif %}
+                        Recorded by {{ event.actor_username }} at {{ event.created_at }}
+                        {% if not event.is_active %} · Removed{% endif %}
+                    </p>
+                    {% if event.correction_reason %}<p>Correction reason: {{ event.correction_reason }}</p>{% endif %}
+                    {% if event.is_active %}
+                        <form method="post" action="{% url 'admin_correct_event' match.id event.id %}">
+                            {% csrf_token %}
+                            {{ event.correction_form.as_p }}
+                            <button type="submit" name="remove" value="true">Remove event</button>
+                            <button type="submit">Save correction</button>
+                        </form>
+                    {% endif %}
+                </article>
+            {% endfor %}
+        {% else %}
+            <p>No events have been recorded.</p>
+        {% endif %}
+    </section>
+{% endblock %}

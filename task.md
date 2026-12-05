@@ -1,6 +1,6 @@
 FOOTBALL MATCH SCOREBOARD - IMPLEMENTATION TASKS
 Source: requirements.text, Version 1.0
-Status: Sprints 1-3 implemented and locally verified; Sprint 4 referee operations and match-specific authorization remain in progress.
+Status: Sprints 1-4 implemented and locally verified.
 
 TASK FORMAT
 [ ] Not started  [~] In progress  [x] Done
@@ -45,13 +45,12 @@ Description: Implement API-owned PostgreSQL persistence for matches, statuses, g
 Depends on: T-003, T-005, T-006
 Acceptance: Migrations succeed; match scores remain consistent with event records.
 
-T-008 [~] Implement role and match-assignment authorization
+T-008 [x] Implement role and match-assignment authorization
 Description: Enforce permissions in FastAPI for every protected operation. Restrict referees to currently assigned matches and prevent viewers from writing; ensure the Django UI cannot bypass API authorization.
 Depends on: T-005, T-007
 Acceptance: Tests prove unauthorized direct requests cannot change match data.
-Progress: Role checks are enforced and tested on the account API. Match-assignment checks remain open until match data and match operations are implemented under T-007 and T-013.
 
-T-009 [ ] Implement audit history
+T-009 [x] Implement audit history
 Description: Record actor, timestamp, operation, and before/after values for match changes. Require a reason for event corrections or removals.
 Depends on: T-007, T-008
 Acceptance: Each correction is traceable and preserves the original event/action.
@@ -68,17 +67,17 @@ Description: Detect overlapping matches at the same ground and require an admini
 Depends on: T-010
 Acceptance: Conflicts cannot be silently saved.
 
-T-012 [ ] Implement match lifecycle rules
+T-012 [x] Implement match lifecycle rules
 Description: Support scheduled, live, paused, completed, and cancelled states; validate allowed state transitions and record status changes.
 Depends on: T-007, T-009
 Acceptance: Invalid transitions are rejected and valid transitions are auditable.
 
-T-013 [ ] Implement referee match controls
+T-013 [x] Implement referee match controls
 Description: Provide Django referee controls that use FastAPI operations to start, pause/resume, and finish assigned matches and record goals for either participating team.
 Depends on: T-008, T-009, T-012
 Acceptance: Only the assigned referee or administrator can perform authorized match updates.
 
-T-014 [ ] Implement event correction workflow
+T-014 [x] Implement event correction workflow
 Description: Let authorized referees and administrators correct or remove match events with a required reason.
 Depends on: T-009, T-013
 Acceptance: A correction updates the derived score where applicable and retains a traceable history.

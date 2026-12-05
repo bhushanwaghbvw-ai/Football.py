@@ -105,3 +105,47 @@ class TeamUpdateForm(forms.Form):
     name = forms.CharField(max_length=100)
     organization = forms.CharField(max_length=100, required=False)
     is_active = forms.BooleanField(required=False, label="Active")
+
+
+class MatchStatusForm(forms.Form):
+    status = forms.ChoiceField(
+        choices=(
+            ("live", "Start or resume"),
+            ("paused", "Pause"),
+            ("completed", "Finish"),
+        )
+    )
+
+
+class GoalForm(forms.Form):
+    team_id = forms.ChoiceField(label="Scoring team")
+    minute = forms.IntegerField(min_value=0, max_value=240, required=False)
+    period = forms.CharField(max_length=40, required=False)
+
+    def __init__(self, *args, teams: list[dict], **kwargs):
+        super().__init__(*args, **kwargs)
+        self.fields["team_id"].choices = [(str(team["id"]), team["name"]) for team in teams]
+
+
+class EventCorrectionForm(forms.Form):
+    team_id = forms.ChoiceField(label="Correct team", required=False)
+    minute = forms.IntegerField(min_value=0, max_value=240, required=False)
+    period = forms.CharField(max_length=40, required=False)
+    remove = forms.BooleanField(required=False, label="Remove this event")
+    reason = forms.CharField(max_length=500)
+
+    def __init__(self, *args, teams: list[dict], **kwargs):
+        super().__init__(*args, **kwargs)
+        self.fields["team_id"].choices = [("", "Leave unchanged")] + [
+            (str(team["id"]), team["name"]) for team in teams
+        ]
+
+    def clean(self):
+        cleaned_data = super().clean()
+        has_values = any(
+            cleaned_data.get(field) not in (None, "")
+            for field in ("team_id", "minute", "period")
+        )
+        if not cleaned_data.get("remove") and not has_values:
+            self.add_error(None, "Provide at least one corrected value or choose to remove the event.")
+        return cleaned_data

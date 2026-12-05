@@ -304,3 +304,248 @@ class SprintThreeAdminWorkflowTests(SimpleTestCase):
         self.assertEqual(response.status_code, 200)
         self.assertContains(response, "overlapping scheduled or active match")
         self.assertNotContains(response, "Match scheduled.")
+
+
+class SprintFourRefereeWorkflowTests(SimpleTestCase):
+    def setUp(self):
+        self.client = Client(enforce_csrf_checks=True)
+        self.client.defaults["HTTP_HOST"] = "localhost"
+        login_page = self.client.get(reverse("login"))
+        self.csrf = login_page.cookies["csrftoken"].value
+        session = self.client.session
+        session["username"] = "referee1"
+        session["role"] = "referee"
+        session["access_token"] = "referee-token"
+        session.save()
+        self.client.cookies["sessionid"] = session.session_key
+
+    @staticmethod
+    def match_data(status="live"):
+        return {
+            "id": 5,
+            "home_team_id": 11,
+            "home_team_name": "Falcons",
+            "away_team_id": 12,
+            "away_team_name": "Tigers",
+            "ground_id": 3,
+            "ground_name": "North Ground",
+            "referee_user_id": 7,
+            "referee_username": "referee1",
+            "scheduled_start_at": "2026-12-06T09:00:00Z",
+            "scheduled_duration_minutes": 120,
+            "status": status,
+            "home_score": 1,
+            "away_score": 0,
+            "events": [
+                {
+                    "id": 20,
+                    "event_type": "goal",
+                    "team_id": 11,
+                    "team_name": "Falcons",
+                    "minute": 7,
+                    "period": "First half",
+                    "actor_username": "referee1",
+                    "created_at": "2026-12-06T09:07:00Z",
+                    "is_active": True,
+                    "correction_reason": None,
+                }
+            ],
+        }
+
+    @patch("scoreboard.views.requests.get")
+    def test_referee_match_detail_shows_controls_score_and_event(self, mock_get):
+        response_data = self.match_data()
+        mock_get.return_value = Mock(status_code=200)
+        mock_get.return_value.json.return_value = response_data
+
+        response = self.client.get(
+            reverse("referee_match_detail", args=[5]),
+            HTTP_HOST="localhost",
+        )
+
+        self.assertEqual(response.status_code, 200)
+        self.assertContains(response, "Falcons 1 - 0 Tigers")
+        self.assertContains(response, "Record a goal")
+        self.assertContains(response, "Recorded by referee1")
+        self.assertEqual(
+            mock_get.call_args.kwargs["headers"]["Authorization"],
+            "Bearer referee-token",
+        )
+
+    @patch("scoreboard.views.requests.post")
+    def test_referee_can_submit_a_status_transition_with_csrf(self, mock_post):
+        mock_post.return_value = Mock(status_code=200)
+        mock_post.return_value.json.return_value = {}
+
+        response = self.client.post(
+            reverse("referee_update_status", args=[5]),
+            {"status": "paused"},
+            HTTP_X_CSRFTOKEN=self.csrf,
+            HTTP_HOST="localhost",
+        )
+
+        self.assertRedirects(
+            response,
+            reverse("referee_match_detail", args=[5]),
+            fetch_redirect_response=False,
+        )
+        self.assertEqual(mock_post.call_args.args[0], "http://127.0.0.1:8001/api/matches/5/status")
+        self.assertEqual(mock_post.call_args.kwargs["json"], {"status": "paused"})
+        self.assertEqual(mock_post.call_args.kwargs["headers"]["Authorization"], "Bearer referee-token")
+
+    @patch("scoreboard.views.requests.get")
+    @patch("scoreboard.views.requests.post")
+    def test_referee_records_goal_and_correction_through_api(self, mock_post, mock_get):
+        match_response = Mock(status_code=200)
+        match_response.json.return_value = self.match_data()
+        mock_get.return_value = match_response
+        mock_post.return_value = Mock(status_code=201)
+
+        goal_response = self.client.post(
+            reverse("referee_record_goal", args=[5]),
+            {"team_id": "12", "minute": "23", "period": "Second half"},
+            HTTP_X_CSRFTOKEN=self.csrf,
+            HTTP_HOST="localhost",
+        )
+
+        self.assertEqual(goal_response.status_code, 302)
+        self.assertEqual(
+            mock_post.call_args.kwargs["json"],
+            {"team_id": 12, "minute": 23, "period": "Second half"},
+        )
+        mock_post.reset_mock()
+        mock_post.return_value = Mock(status_code=200)
+
+        correction_response = self.client.post(
+            reverse("referee_correct_event", args=[5, 20]),
+            {
+                "team_id": "12",
+                "minute": "24",
+                "period": "Second half",
+                "reason": "Corrected the scorer and time.",
+            },
+            HTTP_X_CSRFTOKEN=self.csrf,
+            HTTP_HOST="localhost",
+        )
+
+        self.assertEqual(correction_response.status_code, 302)
+        self.assertEqual(
+            mock_post.call_args.args[0],
+            "http://127.0.0.1:8001/api/matches/5/events/20/correction",
+        )
+        self.assertEqual(
+            mock_post.call_args.kwargs["json"],
+            {
+                "team_id": 12,
+                "minute": 24,
+                "period": "Second half",
+                "reason": "Corrected the scorer and time.",
+                "remove": False,
+            },
+        )
+
+    def test_referee_mutations_require_csrf(self):
+        response = self.client.post(
+            reverse("referee_update_status", args=[5]),
+            {"status": "paused"},
+            HTTP_HOST="localhost",
+        )
+
+        self.assertEqual(response.status_code, 403)
+
+
+class SprintFourAdministratorCorrectionTests(SimpleTestCase):
+    def setUp(self):
+        self.client = Client(enforce_csrf_checks=True)
+        self.client.defaults["HTTP_HOST"] = "localhost"
+        login_page = self.client.get(reverse("login"))
+        self.csrf = login_page.cookies["csrftoken"].value
+        session = self.client.session
+        session["username"] = "admin1"
+        session["role"] = "administrator"
+        session["access_token"] = "admin-token"
+        session.save()
+        self.client.cookies["sessionid"] = session.session_key
+
+    @patch("scoreboard.views.requests.get")
+    def test_administrator_match_operations_page_shows_event_controls(self, mock_get):
+        response_data = SprintFourRefereeWorkflowTests.match_data()
+        mock_get.return_value = Mock(status_code=200)
+        mock_get.return_value.json.return_value = response_data
+
+        response = self.client.get(
+            reverse("admin_match_operations", args=[5]),
+            HTTP_HOST="localhost",
+        )
+
+        self.assertEqual(response.status_code, 200)
+        self.assertContains(response, "Falcons 1 - 0 Tigers")
+        self.assertContains(response, "Remove event")
+        self.assertContains(response, "Save correction")
+
+    @patch("scoreboard.views.requests.get")
+    def test_administrator_audit_page_shows_actor_and_reason(self, mock_get):
+        mock_get.return_value = Mock(status_code=200)
+        mock_get.return_value.json.return_value = [
+            {
+                "id": 8,
+                "actor_username": "admin1",
+                "entity_type": "match_event",
+                "entity_id": 20,
+                "operation": "event_corrected",
+                "before_values": {"minute": 7},
+                "after_values": {"minute": 8},
+                "reason": "Corrected the reported minute.",
+                "created_at": "2026-12-06T09:10:00Z",
+            }
+        ]
+
+        response = self.client.get(
+            reverse("admin_match_history", args=[5]),
+            HTTP_HOST="localhost",
+        )
+
+        self.assertEqual(response.status_code, 200)
+        self.assertContains(response, "admin1")
+        self.assertContains(response, "Corrected the reported minute.")
+
+    @patch("scoreboard.views.requests.get")
+    @patch("scoreboard.views.requests.post")
+    def test_administrator_can_correct_a_match_event(self, mock_post, mock_get):
+        match_response = Mock(status_code=200)
+        match_response.json.return_value = SprintFourRefereeWorkflowTests.match_data()
+        mock_get.return_value = match_response
+        mock_post.return_value = Mock(status_code=200)
+
+        response = self.client.post(
+            reverse("admin_correct_event", args=[5, 20]),
+            {
+                "team_id": "12",
+                "minute": "24",
+                "period": "Second half",
+                "reason": "Administrator corrected the match report.",
+            },
+            HTTP_X_CSRFTOKEN=self.csrf,
+            HTTP_HOST="localhost",
+        )
+
+        self.assertRedirects(
+            response,
+            reverse("admin_match_operations", args=[5]),
+            fetch_redirect_response=False,
+        )
+        self.assertEqual(
+            mock_post.call_args.args[0],
+            "http://127.0.0.1:8001/api/matches/5/events/20/correction",
+        )
+        self.assertEqual(
+            mock_post.call_args.kwargs["json"],
+            {
+                "team_id": 12,
+                "minute": 24,
+                "period": "Second half",
+                "reason": "Administrator corrected the match report.",
+                "remove": False,
+            },
+        )
+        self.assertEqual(mock_post.call_args.kwargs["headers"]["Authorization"], "Bearer admin-token")

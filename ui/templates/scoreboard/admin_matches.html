@@ -19,7 +19,11 @@
                         <td>{{ match.referee_username }}</td>
                         <td>{{ match.status }}</td>
                         <td>{{ match.home_score }} - {{ match.away_score }}</td>
-                        <td>{% if match.status == "scheduled" %}<a href="{% url 'edit_match' match.id %}">Edit</a>{% endif %}</td>
+                        <td>
+                            {% if match.status == "scheduled" %}<a href="{% url 'edit_match' match.id %}">Edit</a>{% endif %}
+                            <a href="{% url 'admin_match_operations' match.id %}">Operations</a>
+                            <a href="{% url 'admin_match_history' match.id %}">Audit history</a>
+                        </td>
                     </tr>
                 {% endfor %}
             </tbody>

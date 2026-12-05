@@ -1,0 +1,58 @@
+{% extends "scoreboard/base.html" %}
+
+{% block title %}{{ match.home_team_name }} v {{ match.away_team_name }} - Football Scoreboard{% endblock %}
+
+{% block content %}
+    <p><a href="{% url 'referee_match_list' %}">Back to my matches</a></p>
+    <h1>{{ match.home_team_name }} {{ match.home_score }} - {{ match.away_score }} {{ match.away_team_name }}</h1>
+    <p>{{ match.ground_name }} · {{ match.scheduled_start_at }} · Status: {{ match.status }}</p>
+
+    {% if status_form.fields.status.choices %}
+        <section aria-labelledby="status-heading">
+            <h2 id="status-heading">Match controls</h2>
+            <form method="post" action="{% url 'referee_update_status' match.id %}">
+                {% csrf_token %}
+                {{ status_form.status }}
+                <button type="submit">Update status</button>
+            </form>
+        </section>
+    {% endif %}
+
+    {% if match.status == "live" %}
+        <section aria-labelledby="goal-heading">
+            <h2 id="goal-heading">Record a goal</h2>
+            <form method="post" action="{% url 'referee_record_goal' match.id %}">
+                {% csrf_token %}
+                {{ goal_form.as_p }}
+                <button type="submit">Record goal</button>
+            </form>
+        </section>
+    {% endif %}
+
+    <section aria-labelledby="events-heading">
+        <h2 id="events-heading">Match events</h2>
+        {% if events %}
+            {% for event in events %}
+                <article>
+                    <h3>{% if event.event_type == "goal" %}Goal{% else %}{{ event.event_type }}{% endif %}{% if event.minute != None %} — {{ event.minute }}'{% endif %}</h3>
+                    <p>
+                        {% if event.team_name %}{{ event.team_name }} · {% endif %}
+                        Recorded by {{ event.actor_username }} at {{ event.created_at }}
+                        {% if not event.is_active %} · Removed{% endif %}
+                    </p>
+                    {% if event.correction_reason %}<p>Correction reason: {{ event.correction_reason }}</p>{% endif %}
+                    {% if event.is_active %}
+                        <form method="post" action="{% url 'referee_correct_event' match.id event.id %}">
+                            {% csrf_token %}
+                            {{ event.correction_form.as_p }}
+                            <button type="submit" name="remove" value="true">Remove event</button>
+                            <button type="submit">Save correction</button>
+                        </form>
+                    {% endif %}
+                </article>
+            {% endfor %}
+        {% else %}
+            <p>No events have been recorded.</p>
+        {% endif %}
+    </section>
+{% endblock %}

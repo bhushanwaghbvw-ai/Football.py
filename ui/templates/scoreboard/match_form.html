@@ -1,9 +1,9 @@
 {% extends "scoreboard/base.html" %}
 
-{% block title %}{% if is_edit %}Edit{% else %}Schedule{% endif %} match - Football Scoreboard{% endblock %}
+{% block title %}{% if is_edit %}Edit{% else %}Schedule{% endif %} fixture - AQM Tournament Scoreboard{% endblock %}
 
 {% block content %}
-    <h1>{% if is_edit %}Edit scheduled match{% else %}Schedule a match{% endif %}</h1>
+    <h1>{% if is_edit %}Edit scheduled fixture{% else %}Schedule a fixture{% endif %}</h1>
     {% if is_edit %}
         <p>Editing {{ match.home_team_name }} v {{ match.away_team_name }}</p>
     {% endif %}
@@ -18,6 +18,6 @@
                 {{ field.errors }}
             </div>
         {% endfor %}
-        <button type="submit">{% if is_edit %}Save changes{% else %}Schedule match{% endif %}</button>
+        <button type="submit">{% if is_edit %}Save changes{% else %}Schedule fixture{% endif %}</button>
     </form>
 {% endblock %}

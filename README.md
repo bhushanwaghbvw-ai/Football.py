@@ -1,6 +1,8 @@
-# Football Match Scoreboard
+# AQM Tournament Scoreboard
 
-The initial app consists of a Django-rendered UI, a FastAPI service that owns application data and authorization, and PostgreSQL. Local development uses Docker Compose.
+The planned product organizes tournaments across AQM branches and sports including chess, tennis, and football. Its architecture uses a Django-rendered UI, a FastAPI service that owns application data and authorization, and PostgreSQL. Local development uses Docker Compose.
+
+The implementation completed through Sprint 4 is the football-only first vertical slice. Multi-branch, tournament, and sport-specific result support is planned in tasks T-025 through T-028; complete that domain expansion before treating the dashboard as multi-sport capable.
 
 ## Requirements
 
@@ -57,4 +59,4 @@ Docker Compose applies migrations on API startup. Check the current PostgreSQL m
 - Django forms use CSRF protection. FastAPI validates the bearer token and current account role on every protected request.
 - The UI talks to FastAPI server-to-server; it does not connect to PostgreSQL.
 - For a trusted-network demo only, set `BIND_ADDRESS` to the machine's private LAN IP and add that IP to `DJANGO_ALLOWED_HOSTS`. Share `http://<private-lan-ip>:8000` only with trusted devices on that network. Keep the API and database bound to loopback; do not expose development services to the public internet.
-- Schedule conflict detection uses each match's editable planning duration (default 120 minutes, limited to 30–360 minutes); this is not a competition-rule match clock. An administrator may explicitly override a detected overlap only by supplying a reason, which is recorded in the audit history.
+- Schedule conflict detection uses each fixture's editable planning duration (default 120 minutes, limited to 30–360 minutes); this is not a sport-rule match clock. An administrator may explicitly override a detected overlap only by supplying a reason, which is recorded in the audit history.

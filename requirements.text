@@ -1,23 +1,25 @@
-FOOTBALL MATCH SCOREBOARD
+AQM TOURNAMENT SCOREBOARD
 SOFTWARE REQUIREMENTS SPECIFICATION
 
-Version: 1.0
+Version: 1.1
 Status: Draft
 
 1. PURPOSE
 
-This document defines the initial requirements for a Python web application that displays and manages football match scores across multiple grounds operating at the same time.
+This document defines the requirements for an AQM web application that organizes tournaments across three branches and displays concurrent fixtures and results for sports including chess, tennis, and football.
 
 2. SCOPE
 
 The application shall provide:
-- A consolidated dashboard of scheduled, live, paused, completed, and cancelled matches.
-- Administrator tools for managing grounds, teams, matches, users, roles, and referee assignments.
-- Referee tools for updating assigned match status, goals, and supported match events.
-- Read-only match and score views for viewers.
-- An auditable history of changes to match records.
+- A consolidated dashboard of tournaments, sport competitions, branches, and scheduled, live, paused, completed, and cancelled fixtures.
+- Administrator tools for managing branches, branch teams, grounds, tournaments, sport competitions, fixtures, users, roles, and official assignments.
+- Official tools for updating assigned fixture status and recording sport-appropriate results and supported events.
+- Read-only tournament, fixture, and result views for viewers.
+- An auditable history of changes to tournament and fixture records.
 
-The first release does not include player registration/statistics, payments, chat, native mobile apps, or automatic integration with external football data providers.
+One tournament/event may contain several sport competitions. The first release is team-versus-team: teams belong to AQM branches and may compete against teams from other branches. Individual player registration/statistics, payments, chat, native mobile apps, and automatic integration with external sports data providers are out of scope.
+
+Configure AQM's three current branches initially, but allow administrators to add or rename branches later. AQM must provide the branch names and initial team lists.
 
 3. USER ROLES
 
@@ -25,18 +27,18 @@ The first release does not include player registration/statistics, payments, cha
 - Must authenticate before accessing management functions.
 - Can create, edit, and deactivate user accounts.
 - Can assign administrator, referee, or viewer roles.
-- Can create and maintain teams and grounds.
-- Can create, edit, cancel, and review matches.
-- Can assign a referee to a match.
-- Can correct match data; corrections must be recorded in the audit history.
+- Can create and maintain branches, branch teams, and grounds.
+- Can create tournaments with one or more sport competitions, schedule/cancel/review fixtures, and monitor results across branches.
+- Can assign an official to a fixture.
+- Can correct tournament or fixture data; corrections must be recorded in the audit history.
 
 3.2 Referee
 - Must authenticate before making match updates.
-- Can view matches assigned to that referee.
-- Can update only assigned matches.
-- Can start, pause, resume, and finish an assigned match, subject to valid status transitions.
-- Can record goals for either team in an assigned match.
-- Must provide a reason when correcting or removing a previously recorded event.
+- Can view fixtures assigned to that official.
+- Can update only assigned fixtures.
+- Can start, pause, resume, and finish an assigned fixture, subject to valid status transitions.
+- Can record a result in the fixture's sport-specific format.
+- Must provide a reason when correcting or removing a previously recorded result/event.
 
 3.3 Viewer
 - Can view the public dashboard and match details without signing in (MVP assumption).
@@ -55,59 +57,86 @@ FR-003 Account administration
 The system shall allow administrators to create and deactivate accounts and assign roles. Deactivated accounts shall not be able to sign in.
 
 FR-004 Ground management
-The system shall allow administrators to create, view, edit, and deactivate grounds. A ground shall have a unique name and may have an optional location/description.
+The system shall allow administrators to create, view, edit, and deactivate grounds within branches. A ground shall have a name unique within its branch and may have an optional location/description.
 
 FR-005 Team management
-The system shall allow administrators to create, view, edit, and deactivate teams. A team shall have a unique name within the relevant competition or organizational scope.
+The system shall allow administrators to create, view, edit, and deactivate internal teams within branches. A team shall have a unique name within its branch and may compete in multiple tournament competitions when eligible.
 
-FR-006 Match creation
-The system shall allow administrators to create a match with two different teams, a ground, scheduled start time, and assigned referee. The match shall initially have a scheduled status and a score of 0-0.
+FR-006 Fixture creation
+The system shall allow administrators to create a fixture within a tournament sport competition with two different participating teams, a host branch/ground, scheduled start time, and assigned official. The fixture shall initially have a scheduled status and an empty sport-appropriate result.
 
 FR-007 Match scheduling validation
-The system shall warn administrators about overlapping matches assigned to the same ground. An administrator shall resolve or explicitly confirm an overlap before saving it.
+The system shall warn administrators about overlapping fixtures assigned to the same physical ground, including fixtures in different sports or tournaments. An administrator shall resolve or explicitly confirm an overlap before saving it. Concurrent fixtures at different branches/grounds shall not conflict.
 
 FR-008 Match lifecycle
-The system shall support scheduled, live, paused, completed, and cancelled match statuses. The system shall reject invalid status transitions and retain the status-change history.
+The system shall support scheduled, live, paused, completed, and cancelled fixture statuses. The system shall reject invalid status transitions and retain the status-change history.
 
 FR-009 Referee assignment
-The system shall allow administrators to assign or reassign a referee. A referee shall only be authorized to update matches currently assigned to them.
+The system shall allow administrators to assign or reassign an official. The initial official role is referee. An official shall only be authorized to update fixtures currently assigned to them.
 
-FR-010 Goal recording
-The system shall allow an assigned referee to record a goal for one of the two teams in an eligible match. The system shall derive the displayed score from valid goal events rather than allowing an unrelated score value to drift from the event record.
+FR-010 Sport-specific result recording
+The system shall allow an assigned official to record a valid sport-specific result for an eligible fixture. Football scores shall be derived from valid goal events. Other sport profiles shall validate and calculate results according to their confirmed format rather than reusing football goal logic.
 
 FR-011 Event correction
-The system shall allow an authorized referee or administrator to correct or remove an event with a required reason. The original event and correction shall remain traceable in the audit history.
+The system shall allow an authorized official or administrator to correct or remove a result/event with a required reason. The original entry and correction shall remain traceable in the audit history.
 
-FR-012 Match completion
-The system shall allow an assigned referee to finish an eligible match and make its final score visible to viewers.
+FR-012 Fixture completion
+The system shall allow an assigned official to finish an eligible fixture and make its final result visible to viewers.
 
-FR-013 Multi-ground dashboard
-The system shall show matches from all active grounds in one dashboard. Each match listing shall display the ground, teams, scheduled time, status, and score when available.
+FR-013 Multi-branch dashboard
+The system shall show fixtures from all active branches and grounds in one dashboard. Each listing shall display the tournament, sport, branch, ground, teams, scheduled time, status, and sport-appropriate result when available.
 
 FR-014 Filtering and search
-The system shall allow viewers to filter matches by ground and status, and search by team name. Filters shall be combinable.
+The system shall allow viewers to filter fixtures by tournament, sport, branch, ground, and status, and search by team name. Filters shall be combinable.
 
-FR-015 Match detail
-The system shall provide a match detail view showing teams, ground, schedule, status, score, and the chronological event timeline.
+FR-015 Fixture detail
+The system shall provide a fixture detail view showing tournament, sport, teams, host branch/ground, schedule, status, sport-appropriate result, and chronological event timeline.
 
 FR-016 Live updates
-The system shall deliver score and status changes to connected dashboard and match-detail viewers without requiring a manual page refresh. Under normal operating conditions, updates should appear within five seconds.
+The system shall deliver result and status changes to connected dashboard and fixture-detail viewers without requiring a manual page refresh. Under normal operating conditions, updates should appear within five seconds.
 
 FR-017 Live-update fallback
 If a live connection cannot be established or is lost, the system shall communicate that updates may be delayed and shall continue to refresh data through a fallback mechanism.
 
 FR-018 Audit history
-The system shall record the actor, timestamp, operation, and relevant before/after values for changes to scores, events, match status, referee assignment, and match scheduling. Corrections shall include the required reason.
+The system shall record the actor, timestamp, operation, and relevant before/after values for changes to branch/team/tournament setup, results, events, fixture status, official assignment, and fixture scheduling. Corrections shall include the required reason.
 
 FR-019 Empty and error states
-The system shall show useful empty states when no matches meet the selected filters and clear error feedback when an operation fails. Failed writes shall not be presented as successful.
+The system shall show useful empty states when no fixtures meet the selected filters and clear error feedback when an operation fails. Failed writes shall not be presented as successful.
 
 FR-020 Responsive access
 The dashboard and referee match controls shall be usable on desktop and mobile-sized browser screens.
 
+FR-021 AQM branch management
+The system shall configure AQM's three current branches initially and allow administrators to add, rename, and deactivate branches. The branch names shall be supplied by AQM.
+
+FR-022 Tournament and sport competition management
+The system shall allow a tournament/event to contain multiple sport competitions. Each competition shall select one sport and contain its participating internal teams and fixtures. Chess, tennis, and football shall be represented as distinct sports.
+
+FR-023 Sport-aware results
+The system shall validate and retain a result format appropriate to each fixture's sport. Initial fixture-level representations shall include football goal scores, tennis set results, and chess win/draw/loss results. Detailed tennis formats, chess team/board aggregation, tournament standings, and tie-break rules remain subject to product confirmation.
+
+FR-024 Concurrent branch tournaments
+The system shall allow fixtures across multiple branches and sports to be scheduled and updated concurrently. Teams shall belong to a branch and may compete against teams from other branches. Ground conflict checks shall apply to the same physical ground regardless of sport or tournament.
+
 5. DATA REQUIREMENTS
 
-5.1 User
+5.1 Organization and branch
+- Organization identifier and name (initial organization: AQM)
+- Branch identifier, name, and active state
+- Three branches shall be configured initially; the branch set shall be extensible
+
+5.2 Sport
+- Unique identifier and name
+- Result-format/profile identifier and version used to validate fixture results
+- Initial profiles: football, tennis, and chess
+
+5.3 Tournament and sport competition
+- Tournament identifier, name, and lifecycle/status
+- One or more competition records linking a tournament to a sport
+- Competition-specific participating teams, fixtures, result/standing rules, and status
+
+5.4 User
 - Unique identifier
 - Display name
 - Unique login identifier (email or username; selection to be confirmed)
@@ -115,41 +144,44 @@ The dashboard and referee match controls shall be usable on desktop and mobile-s
 - Role and active/deactivated state
 - Created/updated timestamps
 
-5.2 Ground
+5.5 Ground
 - Unique identifier
+- Owning branch
 - Name
 - Optional location/description
 - Active/deactivated state
 
-5.3 Team
+5.6 Team
 - Unique identifier
+- Owning branch
 - Name
-- Optional competition/organization scope
+- Optional description
 - Active/deactivated state
 
-5.4 Match
+5.7 Fixture (currently named Match in the implementation)
 - Unique identifier
+- Competition/tournament and sport
 - Home team and away team (must differ)
-- Ground
+- Host branch and ground
 - Scheduled start time with timezone-aware storage/display
-- Assigned referee
+- Assigned official
 - Status
-- Derived score
+- Validated sport-specific result
 - Created/updated timestamps
 
-5.5 Match event
+5.8 Match event
 - Unique identifier
-- Match
-- Event type (at minimum: goal)
+- Fixture
+- Event type supported by the fixture's sport (at minimum: football goal)
 - Team, when applicable
-- Match time/period, if entered
+- Sport-specific time, period, score, or result detail, if entered
 - Actor and creation timestamp
 - Correction/removal state and reason, where applicable
 
-5.6 Audit record
+5.9 Audit record
 - Unique identifier
 - Actor
-- Affected record and operation
+- Affected organization, branch, team, tournament, competition, fixture, or event and operation
 - Before/after values sufficient to explain the change
 - Timestamp
 - Correction reason, when applicable
@@ -164,12 +196,12 @@ NFR-001 Security
 - Secrets and production credentials shall not be committed to source control.
 
 NFR-002 Reliability and consistency
-- A match event and its corresponding score update shall be saved consistently; partial writes shall not leave the displayed score inconsistent with the event history.
+- A fixture result and its corresponding events shall be saved consistently; partial writes shall not leave the displayed result inconsistent with its history.
 - The application shall report failures clearly and preserve previously saved data.
 
 NFR-003 Performance
-- Under expected event-day load, dashboard and match-detail pages should load within three seconds for 95% of requests, excluding unusually slow client networks.
-- Live score/status updates should reach connected viewers within five seconds under normal operating conditions.
+- Under expected event-day load, dashboard and fixture-detail pages should load within three seconds for 95% of requests, excluding unusually slow client networks.
+- Live result/status updates should reach connected viewers within five seconds under normal operating conditions.
 
 NFR-004 Availability
 - The application should be available throughout scheduled match events. Deployment monitoring and backup/restore procedures should be established before production use.
@@ -180,7 +212,7 @@ NFR-005 Accessibility and usability
 
 NFR-006 Maintainability
 - The application shall use a supported Python web framework and a relational database.
-- Automated tests shall cover authorization, match lifecycle rules, score/event consistency, and the main dashboard data behavior.
+- Automated tests shall cover authorization, fixture lifecycle rules, sport-specific result/event consistency, and the main dashboard data behavior.
 
 NFR-007 Time handling
 - The system shall store timestamps consistently and display match times in a clearly identified local timezone.
@@ -199,26 +231,33 @@ These are implementation recommendations, not fixed product constraints:
 
 8. MVP ACCEPTANCE CRITERIA
 
-AC-001 An administrator can create a ground, two teams, a referee account, and a scheduled match assigned to that referee.
+AC-001 An administrator can configure an AQM branch and ground, create two branch teams and a referee account, and schedule a fixture in a tournament competition.
 
-AC-002 A viewer can see matches from multiple grounds together and filter the list by ground and status.
+AC-002 A viewer can see tournaments and fixtures from all three AQM branches together and filter by tournament, sport, branch, ground, and status.
 
-AC-003 An assigned referee can start a match, record a goal, and finish the match; the score shown on both the match page and dashboard reflects the recorded goal.
+AC-003 An assigned official can start and finish a fixture and record a valid sport-specific result; the fixture page and dashboard show the calculated result.
 
-AC-004 A referee cannot change a match assigned to another referee, including through a direct request to a protected endpoint.
+AC-004 An official cannot change a fixture assigned to another official, including through a direct request to a protected endpoint.
 
-AC-005 A viewer cannot modify match data.
+AC-005 A viewer cannot modify branch, tournament, fixture, or result data.
 
-AC-006 A connected viewer sees a referee's score/status update within five seconds under normal operating conditions.
+AC-006 A connected viewer sees an official's result/status update within five seconds under normal operating conditions.
 
-AC-007 A score correction requires a reason and leaves an audit record identifying who made the correction and when.
+AC-007 A result correction requires a reason and leaves an audit record identifying who made the correction and when; the original result remains traceable.
 
-AC-008 A match assigned to a ground cannot be silently double-booked at an overlapping time; the administrator receives a warning and must resolve or explicitly confirm the conflict.
+AC-008 A fixture assigned to a ground cannot be silently double-booked at an overlapping time, even across sports or tournaments; fixtures on different branches/grounds can proceed concurrently.
+
+AC-009 A tournament can contain separate chess, tennis, and football competitions, and branch teams can participate in their fixtures.
+
+AC-010 Fixtures in different sports and branches can be scheduled and updated concurrently without mixing their teams or results.
 
 9. OPEN QUESTIONS
 
 - Should viewers be public, or must they sign in?
-- Should the product support multiple competitions, seasons, or organizations at launch?
+- Which tournament formats are required at launch (round robin, knockout, group stage, or another format)?
+- How should chess team matches aggregate board-level wins/draws/losses, and which tennis set/tiebreak rules should be supported?
+- Should individual chess players and tennis singles/doubles entrants be supported in a later release?
+- What are the names of AQM's three initial branches, and should users/officials be branch-scoped?
 - Which match rules are required (halves, match clock, stoppage time, extra time, penalties)?
 - Should referees be able to record cards and substitutions in the MVP, or only goals and status changes?
 - Should administrators be able to override a match conflict, and should an override require a reason?

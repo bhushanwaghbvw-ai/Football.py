@@ -1,14 +1,14 @@
 {% extends "scoreboard/base.html" %}
 
-{% block title %}Matches - Football Scoreboard{% endblock %}
+{% block title %}Fixtures - AQM Tournament Scoreboard{% endblock %}
 
 {% block content %}
-    <h1>Match schedule</h1>
-    <p><a href="{% url 'create_match' %}">Schedule a match</a></p>
+    <h1>Fixture schedule</h1>
+    <p><a href="{% url 'create_match' %}">Schedule a fixture</a></p>
     {% if matches %}
         <table>
             <thead>
-                <tr><th>Match</th><th>Ground</th><th>Kickoff (UTC)</th><th>Referee</th><th>Status</th><th>Score</th><th></th></tr>
+                <tr><th>Fixture</th><th>Ground</th><th>Scheduled time (UTC)</th><th>Official</th><th>Status</th><th>Result</th><th></th></tr>
             </thead>
             <tbody>
                 {% for match in matches %}
@@ -29,6 +29,6 @@
             </tbody>
         </table>
     {% else %}
-        <p>No matches have been scheduled.</p>
+        <p>No fixtures have been scheduled.</p>
     {% endif %}
 {% endblock %}

@@ -13,8 +13,8 @@ class PublicAndLoginViewTests(SimpleTestCase):
         response = self.client.get(reverse("home"))
 
         self.assertEqual(response.status_code, 200)
-        self.assertContains(response, "Football Match Scoreboard")
-        self.assertContains(response, "Public match listings")
+        self.assertContains(response, "AQM Tournament Scoreboard")
+        self.assertContains(response, "Public tournament listings")
 
     def test_ui_health_check(self):
         response = self.client.get(reverse("health"))

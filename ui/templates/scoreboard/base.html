@@ -3,7 +3,7 @@
 <head>
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
-    <title>{% block title %}Football Scoreboard{% endblock %}</title>
+    <title>{% block title %}AQM Tournament Scoreboard{% endblock %}</title>
     <style>
         body { font-family: system-ui, sans-serif; margin: 0 auto; max-width: 960px; padding: 1.5rem; color: #17212b; }
         nav { display: flex; gap: 1rem; align-items: center; border-bottom: 1px solid #ccd3da; padding-bottom: 1rem; }
@@ -21,7 +21,7 @@
 </head>
 <body>
     <nav>
-        <a href="{% url 'home' %}">Football Scoreboard</a>
+        <a href="{% url 'home' %}">AQM Tournament Scoreboard</a>
         {% if request.session.username %}
             <span>{{ request.session.username }} ({{ request.session.role }})</span>
             {% if request.session.role == "administrator" %}

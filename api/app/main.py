@@ -8,7 +8,7 @@ from app.routes import auth, grounds_teams, health, match_operations, matches, u
 settings = get_settings()
 
 app = FastAPI(
-    title="Football Match Scoreboard API",
+    title="AQM Tournament Scoreboard API",
     version="0.1.0",
     debug=settings.debug,
 )

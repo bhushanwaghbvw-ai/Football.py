@@ -1,0 +1,45 @@
+<!doctype html>
+<html lang="en">
+<head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>{% block title %}Football Scoreboard{% endblock %}</title>
+    <style>
+        body { font-family: system-ui, sans-serif; margin: 0 auto; max-width: 960px; padding: 1.5rem; color: #17212b; }
+        nav { display: flex; gap: 1rem; align-items: center; border-bottom: 1px solid #ccd3da; padding-bottom: 1rem; }
+        nav form { margin-left: auto; }
+        main { padding-top: 1.5rem; }
+        label { display: block; margin: .75rem 0 .25rem; }
+        input, select, button { font: inherit; padding: .45rem; }
+        table { border-collapse: collapse; width: 100%; }
+        th, td { border-bottom: 1px solid #ccd3da; padding: .55rem; text-align: left; }
+        .message { padding: .7rem; background: #eef4f8; margin: .5rem 0; }
+        .actions { display: flex; gap: .5rem; align-items: center; }
+        .actions label { display: inline; }
+        @media (max-width: 600px) { body { padding: 1rem; } .actions { flex-wrap: wrap; } }
+    </style>
+</head>
+<body>
+    <nav>
+        <a href="{% url 'home' %}">Football Scoreboard</a>
+        {% if request.session.username %}
+            <span>{{ request.session.username }} ({{ request.session.role }})</span>
+            {% if request.session.role == "administrator" %}
+                <a href="{% url 'user_list' %}">Accounts</a>
+            {% endif %}
+            <form method="post" action="{% url 'logout' %}">
+                {% csrf_token %}
+                <button type="submit">Sign out</button>
+            </form>
+        {% else %}
+            <a href="{% url 'login' %}">Sign in</a>
+        {% endif %}
+    </nav>
+    <main>
+        {% for message in messages %}
+            <p class="message" role="status">{{ message }}</p>
+        {% endfor %}
+        {% block content %}{% endblock %}
+    </main>
+</body>
+</html>

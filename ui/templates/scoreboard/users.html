@@ -1,0 +1,56 @@
+{% extends "scoreboard/base.html" %}
+
+{% block title %}Manage accounts - Football Scoreboard{% endblock %}
+
+{% block content %}
+    <h1>Account management</h1>
+    <h2>Create account</h2>
+    <form method="post" action="{% url 'create_user' %}">
+        {% csrf_token %}
+        <label for="new-username">Username</label>
+        <input id="new-username" name="username" minlength="3" maxlength="64" required>
+        <label for="new-password">Password</label>
+        <input id="new-password" name="password" type="password" minlength="12" maxlength="256" required>
+        <label for="new-role">Role</label>
+        <select id="new-role" name="role">
+            <option value="referee">Referee</option>
+            <option value="viewer">Viewer</option>
+            <option value="administrator">Administrator</option>
+        </select>
+        <button type="submit">Create account</button>
+    </form>
+
+    <h2>Existing accounts</h2>
+    {% if users %}
+        <table>
+            <thead>
+                <tr><th>Username</th><th>Role</th><th>Status</th><th>Update</th></tr>
+            </thead>
+            <tbody>
+                {% for user in users %}
+                    <tr>
+                        <td>{{ user.username }}</td>
+                        <td>{{ user.role }}</td>
+                        <td>{% if user.is_active %}Active{% else %}Deactivated{% endif %}</td>
+                        <td>
+                            <form method="post" action="{% url 'update_user' user.id %}" class="actions">
+                                {% csrf_token %}
+                                <label for="role-{{ user.id }}">Role</label>
+                                <select id="role-{{ user.id }}" name="role">
+                                    <option value="administrator" {% if user.role == "administrator" %}selected{% endif %}>Administrator</option>
+                                    <option value="referee" {% if user.role == "referee" %}selected{% endif %}>Referee</option>
+                                    <option value="viewer" {% if user.role == "viewer" %}selected{% endif %}>Viewer</option>
+                                </select>
+                                <label for="active-{{ user.id }}">Active</label>
+                                <input id="active-{{ user.id }}" type="checkbox" name="is_active" value="on" {% if user.is_active %}checked{% endif %}>
+                                <button type="submit">Save</button>
+                            </form>
+                        </td>
+                    </tr>
+                {% endfor %}
+            </tbody>
+        </table>
+    {% else %}
+        <p>No accounts were returned. Check the service status and retry.</p>
+    {% endif %}
+{% endblock %}

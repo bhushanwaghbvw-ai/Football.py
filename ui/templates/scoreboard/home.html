@@ -1,0 +1,15 @@
+{% extends "scoreboard/base.html" %}
+
+{% block title %}Football Scoreboard{% endblock %}
+
+{% block content %}
+    <h1>Football Match Scoreboard</h1>
+    <p>Follow match schedules and scores across grounds.</p>
+    {% if request.session.role == "administrator" %}
+        <p><a href="{% url 'user_list' %}">Manage accounts</a></p>
+    {% elif request.session.role == "referee" %}
+        <p>Your assigned match controls will be available when match operations are added.</p>
+    {% else %}
+        <p>Public match listings will appear here as match scheduling is implemented.</p>
+    {% endif %}
+{% endblock %}

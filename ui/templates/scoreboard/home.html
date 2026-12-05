@@ -7,8 +7,11 @@
     <p>Follow match schedules and scores across grounds.</p>
     {% if request.session.role == "administrator" %}
         <p><a href="{% url 'user_list' %}">Manage accounts</a></p>
+        <p><a href="{% url 'ground_management' %}">Manage grounds</a></p>
+        <p><a href="{% url 'team_management' %}">Manage teams</a></p>
+        <p><a href="{% url 'admin_match_list' %}">Manage matches</a></p>
     {% elif request.session.role == "referee" %}
-        <p>Your assigned match controls will be available when match operations are added.</p>
+        <p><a href="{% url 'referee_match_list' %}">Open your assigned matches</a></p>
     {% else %}
         <p>Public match listings will appear here as match scheduling is implemented.</p>
     {% endif %}

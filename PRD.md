@@ -252,11 +252,13 @@ Plan for six two-week sprints. Each sprint should end with a working, reviewable
 - Validate required fields, team selection, and scheduling conflicts for the same ground.
 - Provide a basic administrative match list with status and assignment details.
 - Add tests for validation, conflict handling, and authorization.
+- For the initial scheduler, use a per-match planning duration defaulting to 120 minutes (editable from 30 to 360) only to estimate ground overlap; it is not a competition match-clock rule. A detected overlap may be explicitly overridden by an administrator only with a recorded reason.
 
 **Exit criteria:**
 
 - Administrators can create a scheduled match and see it in the match list.
 - Invalid or conflicting schedules are rejected or clearly surfaced for administrator resolution.
+- Timezone-aware kickoff times are normalized to UTC; any conflict override is explicit and auditable.
 - Match records persist across application restarts.
 
 ### Sprint 4 — Referee match operations and audit history

@@ -26,6 +26,11 @@
             <span>{{ request.session.username }} ({{ request.session.role }})</span>
             {% if request.session.role == "administrator" %}
                 <a href="{% url 'user_list' %}">Accounts</a>
+                <a href="{% url 'ground_management' %}">Grounds</a>
+                <a href="{% url 'team_management' %}">Teams</a>
+                <a href="{% url 'admin_match_list' %}">Matches</a>
+            {% elif request.session.role == "referee" %}
+                <a href="{% url 'referee_match_list' %}">My matches</a>
             {% endif %}
             <form method="post" action="{% url 'logout' %}">
                 {% csrf_token %}

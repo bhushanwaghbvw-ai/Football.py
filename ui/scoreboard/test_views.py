@@ -191,3 +191,116 @@ class AccountManagementViewTests(SimpleTestCase):
 
         self.assertRedirects(response, reverse("login"))
         self.assertNotIn("access_token", self.client.session)
+
+
+class SprintThreeAdminWorkflowTests(SimpleTestCase):
+    def setUp(self):
+        self.client = Client(enforce_csrf_checks=True)
+        self.client.defaults["HTTP_HOST"] = "localhost"
+        login_page = self.client.get(reverse("login"))
+        csrf = login_page.cookies["csrftoken"].value
+        current_user = Mock(status_code=200)
+        current_user.json.return_value = {
+            "id": 1,
+            "username": "admin1",
+            "role": "administrator",
+        }
+        with patch("scoreboard.views.requests.post") as mock_post:
+            with patch("scoreboard.views.requests.get") as mock_get:
+                mock_post.return_value = Mock(status_code=200)
+                mock_post.return_value.json.return_value = {"access_token": "admin-token"}
+                mock_get.return_value = current_user
+                self.client.post(
+                    reverse("login"),
+                    {"username": "admin1", "password": "SecurePassword!123"},
+                    HTTP_X_CSRFTOKEN=csrf,
+                )
+
+    @patch("scoreboard.views.requests.get")
+    def test_ground_management_page_uses_api_data(self, mock_get):
+        mock_get.return_value = Mock(status_code=200)
+        mock_get.return_value.json.return_value = [
+            {"id": 1, "name": "North Ground", "description": None, "is_active": True}
+        ]
+
+        response = self.client.get(reverse("ground_management"), HTTP_HOST="localhost")
+
+        self.assertEqual(response.status_code, 200)
+        self.assertContains(response, "North Ground")
+        self.assertEqual(mock_get.call_args.kwargs["headers"]["Authorization"], "Bearer admin-token")
+
+    @patch("scoreboard.views.requests.get")
+    @patch("scoreboard.views.requests.post")
+    def test_admin_schedules_match_via_api(self, mock_post, mock_get):
+        responses = [
+            Mock(status_code=200),
+            Mock(status_code=200),
+            Mock(status_code=200),
+        ]
+        responses[0].json.return_value = [
+            {"id": 1, "name": "Falcons"},
+            {"id": 2, "name": "Tigers"},
+        ]
+        responses[1].json.return_value = [{"id": 1, "name": "North Ground"}]
+        responses[2].json.return_value = [{"id": 2, "username": "ref1"}]
+        account_list = Mock(status_code=200)
+        account_list.json.return_value = []
+        mock_get.side_effect = [*responses, account_list]
+        mock_post.return_value = Mock(status_code=201)
+        csrf = self.client.get(reverse("login")).cookies["csrftoken"].value
+
+        response = self.client.post(
+            reverse("create_match"),
+            {
+                "home_team_id": "1",
+                "away_team_id": "2",
+                "ground_id": "1",
+                "referee_user_id": "2",
+                "scheduled_start_at": "2026-12-06T09:00",
+                "scheduled_duration_minutes": "120",
+            },
+            HTTP_X_CSRFTOKEN=csrf,
+        )
+
+        self.assertRedirects(response, reverse("admin_match_list"))
+        self.assertEqual(mock_post.call_args.args[0], "http://127.0.0.1:8001/api/admin/matches")
+        sent = mock_post.call_args.kwargs["json"]
+        self.assertEqual(sent["home_team_id"], 1)
+        self.assertEqual(sent["away_team_id"], 2)
+        self.assertIn("T09:00:00", sent["scheduled_start_at"])
+
+    @patch("scoreboard.views.requests.get")
+    @patch("scoreboard.views.requests.post")
+    def test_schedule_conflict_is_reported_as_failure(self, mock_post, mock_get):
+        teams_response = Mock(status_code=200)
+        teams_response.json.return_value = [
+            {"id": 1, "name": "Falcons"},
+            {"id": 2, "name": "Tigers"},
+        ]
+        grounds_response = Mock(status_code=200)
+        grounds_response.json.return_value = [{"id": 1, "name": "North Ground"}]
+        referees_response = Mock(status_code=200)
+        referees_response.json.return_value = [{"id": 2, "username": "ref1"}]
+        mock_get.side_effect = [teams_response, grounds_response, referees_response]
+        mock_post.return_value = Mock(status_code=409)
+        mock_post.return_value.json.return_value = {
+            "detail": "This ground has an overlapping scheduled or active match."
+        }
+        csrf = self.client.get(reverse("login")).cookies["csrftoken"].value
+
+        response = self.client.post(
+            reverse("create_match"),
+            {
+                "home_team_id": "1",
+                "away_team_id": "2",
+                "ground_id": "1",
+                "referee_user_id": "2",
+                "scheduled_start_at": "2026-12-06T09:00",
+                "scheduled_duration_minutes": "120",
+            },
+            HTTP_X_CSRFTOKEN=csrf,
+        )
+
+        self.assertEqual(response.status_code, 200)
+        self.assertContains(response, "overlapping scheduled or active match")
+        self.assertNotContains(response, "Match scheduled.")

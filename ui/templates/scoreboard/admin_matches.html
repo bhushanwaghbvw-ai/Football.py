@@ -1,0 +1,30 @@
+{% extends "scoreboard/base.html" %}
+
+{% block title %}Matches - Football Scoreboard{% endblock %}
+
+{% block content %}
+    <h1>Match schedule</h1>
+    <p><a href="{% url 'create_match' %}">Schedule a match</a></p>
+    {% if matches %}
+        <table>
+            <thead>
+                <tr><th>Match</th><th>Ground</th><th>Kickoff (UTC)</th><th>Referee</th><th>Status</th><th>Score</th><th></th></tr>
+            </thead>
+            <tbody>
+                {% for match in matches %}
+                    <tr>
+                        <td>{{ match.home_team_name }} v {{ match.away_team_name }}</td>
+                        <td>{{ match.ground_name }}</td>
+                        <td>{{ match.scheduled_start_at }}</td>
+                        <td>{{ match.referee_username }}</td>
+                        <td>{{ match.status }}</td>
+                        <td>{{ match.home_score }} - {{ match.away_score }}</td>
+                        <td>{% if match.status == "scheduled" %}<a href="{% url 'edit_match' match.id %}">Edit</a>{% endif %}</td>
+                    </tr>
+                {% endfor %}
+            </tbody>
+        </table>
+    {% else %}
+        <p>No matches have been scheduled.</p>
+    {% endif %}
+{% endblock %}

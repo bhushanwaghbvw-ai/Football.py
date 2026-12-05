@@ -1,0 +1,38 @@
+{% extends "scoreboard/base.html" %}
+
+{% block title %}Teams - Football Scoreboard{% endblock %}
+
+{% block content %}
+    <h1>Teams</h1>
+    <h2>Add team</h2>
+    <form method="post" action="{% url 'create_team' %}">
+        {% csrf_token %}
+        <label for="team-name">Name</label>
+        <input id="team-name" name="name" maxlength="100" required>
+        <label for="team-organization">Competition or organization</label>
+        <input id="team-organization" name="organization" maxlength="100">
+        <button type="submit">Add team</button>
+    </form>
+
+    <h2>Manage teams</h2>
+    {% if teams %}
+        {% for team in teams %}
+            <form method="post" action="{% url 'update_team' team.id %}">
+                {% csrf_token %}
+                <fieldset>
+                    <legend>{{ team.name }}</legend>
+                    <label for="team-name-{{ team.id }}">Name</label>
+                    <input id="team-name-{{ team.id }}" name="name" value="{{ team.name }}" maxlength="100" required>
+                    <label for="team-organization-{{ team.id }}">Competition or organization</label>
+                    <input id="team-organization-{{ team.id }}" name="organization" value="{{ team.organization|default_if_none:'' }}" maxlength="100">
+                    <label for="team-active-{{ team.id }}">Active</label>
+                    <input id="team-active-{{ team.id }}" type="checkbox" name="is_active" value="on" {% if team.is_active %}checked{% endif %}>
+                    <button type="submit">Save team</button>
+                    {% if not team.is_active %}<span>Deactivated</span>{% endif %}
+                </fieldset>
+            </form>
+        {% endfor %}
+    {% else %}
+        <p>No teams have been created.</p>
+    {% endif %}
+{% endblock %}

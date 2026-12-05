@@ -1,6 +1,6 @@
 FOOTBALL MATCH SCOREBOARD - IMPLEMENTATION TASKS
 Source: requirements.text, Version 1.0
-Status: Sprint 1 implemented and locally verified; Sprint 2 account and role baseline implemented; match-specific authorization remains in progress.
+Status: Sprints 1-3 implemented and locally verified; Sprint 4 referee operations and match-specific authorization remain in progress.
 
 TASK FORMAT
 [ ] Not started  [~] In progress  [x] Done
@@ -35,12 +35,12 @@ Description: Implement account and role operations in FastAPI; provide Django UI
 Depends on: T-001, T-003
 Acceptance: Deactivated users cannot authenticate; API-side authorization restricts role assignment to administrators.
 
-T-006 [ ] Implement ground and team management
+T-006 [x] Implement ground and team management
 Description: Add ground and team operations through FastAPI, including uniqueness validation and active/deactivated states, with Django administrator views consuming the API.
 Depends on: T-003, T-005
 Acceptance: Administrators can create and maintain grounds and teams.
 
-T-007 [ ] Implement match and event data models
+T-007 [x] Implement match and event data models
 Description: Implement API-owned PostgreSQL persistence for matches, statuses, goal events, timestamps, referee assignments, and audit records. Derive scores from valid goal events.
 Depends on: T-003, T-005, T-006
 Acceptance: Migrations succeed; match scores remain consistent with event records.
@@ -58,12 +58,12 @@ Acceptance: Each correction is traceable and preserves the original event/action
 
 PHASE 3 - MATCH OPERATIONS
 
-T-010 [ ] Implement administrator match scheduling
+T-010 [x] Implement administrator match scheduling
 Description: Provide FastAPI scheduling operations and Django UI for creating/editing matches with two different teams, ground, timezone-aware scheduled time, and referee assignment.
 Depends on: T-006, T-007, T-008
 Acceptance: Administrators can schedule a match with all required fields.
 
-T-011 [ ] Add ground scheduling conflict validation
+T-011 [x] Add ground scheduling conflict validation
 Description: Detect overlapping matches at the same ground and require an administrator to resolve or explicitly confirm the conflict.
 Depends on: T-010
 Acceptance: Conflicts cannot be silently saved.
@@ -143,7 +143,7 @@ D-001 Viewer access: public or sign-in required?
 D-002 Competition and season support required at launch?
 D-003 Match rules required: halves, match clock, stoppage time, extra time, penalties?
 D-004 Referee events in MVP: goals/status only, or cards and substitutions too?
-D-005 Can administrators override a ground conflict, and must a reason be recorded?
+D-005 Can administrators override a ground conflict, and must a reason be recorded? Current implementation assumes yes, requires a reason, and records the override; confirm this policy before production.
 D-006 Login identifier: email, username, or both?
 D-007 Expected peak concurrent grounds, matches, referees, and viewers?
 

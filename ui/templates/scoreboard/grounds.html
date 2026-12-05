@@ -1,0 +1,38 @@
+{% extends "scoreboard/base.html" %}
+
+{% block title %}Grounds - Football Scoreboard{% endblock %}
+
+{% block content %}
+    <h1>Grounds</h1>
+    <h2>Add ground</h2>
+    <form method="post" action="{% url 'create_ground' %}">
+        {% csrf_token %}
+        <label for="ground-name">Name</label>
+        <input id="ground-name" name="name" maxlength="100" required>
+        <label for="ground-description">Location or description</label>
+        <input id="ground-description" name="description" maxlength="500">
+        <button type="submit">Add ground</button>
+    </form>
+
+    <h2>Manage grounds</h2>
+    {% if grounds %}
+        {% for ground in grounds %}
+            <form method="post" action="{% url 'update_ground' ground.id %}">
+                {% csrf_token %}
+                <fieldset>
+                    <legend>{{ ground.name }}</legend>
+                    <label for="ground-name-{{ ground.id }}">Name</label>
+                    <input id="ground-name-{{ ground.id }}" name="name" value="{{ ground.name }}" maxlength="100" required>
+                    <label for="ground-description-{{ ground.id }}">Location or description</label>
+                    <input id="ground-description-{{ ground.id }}" name="description" value="{{ ground.description|default_if_none:'' }}" maxlength="500">
+                    <label for="ground-active-{{ ground.id }}">Active</label>
+                    <input id="ground-active-{{ ground.id }}" type="checkbox" name="is_active" value="on" {% if ground.is_active %}checked{% endif %}>
+                    <button type="submit">Save ground</button>
+                    {% if not ground.is_active %}<span>Deactivated</span>{% endif %}
+                </fieldset>
+            </form>
+        {% endfor %}
+    {% else %}
+        <p>No grounds have been created.</p>
+    {% endif %}
+{% endblock %}

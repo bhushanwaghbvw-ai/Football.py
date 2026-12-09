@@ -9,12 +9,60 @@ class PublicAndLoginViewTests(SimpleTestCase):
     def setUp(self):
         self.client = Client(enforce_csrf_checks=True)
 
-    def test_home_is_public_and_shows_sprint_progress(self):
+    @patch("scoreboard.views.requests.get")
+    def test_home_is_public_and_shows_current_match_scores(self, mock_get):
+        match = {
+            "id": 1,
+            "home_team_name": "Tigers",
+            "home_score": 2,
+            "away_team_name": "Lions",
+            "away_score": 1,
+            "status": "live",
+        }
+        mock_get.return_value = Mock(status_code=200)
+        mock_get.return_value.json.return_value = [match]
+
         response = self.client.get(reverse("home"))
 
         self.assertEqual(response.status_code, 200)
         self.assertContains(response, "AQM Tournament Scoreboard")
-        self.assertContains(response, "Public tournament listings")
+        self.assertContains(response, "Tigers")
+        self.assertContains(response, "2 - 1")
+        self.assertContains(response, "Lions")
+        self.assertContains(response, "LIVE")
+        self.assertContains(response, "setInterval(refreshScores, 5000)")
+
+    @patch("scoreboard.views.requests.get")
+    def test_home_reports_when_scores_are_unavailable(self, mock_get):
+        mock_get.side_effect = requests.ConnectionError("API unavailable")
+
+        response = self.client.get(reverse("home"))
+
+        self.assertEqual(response.status_code, 200)
+        self.assertContains(response, "Live scores are temporarily unavailable.")
+
+    @patch("scoreboard.views.requests.get")
+    def test_public_score_refresh_returns_match_data(self, mock_get):
+        match = {"id": 1, "home_score": 1, "away_score": 0}
+        mock_get.return_value = Mock(status_code=200)
+        mock_get.return_value.json.return_value = [match]
+
+        response = self.client.get(reverse("public_match_scores"))
+
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(response.json(), {"matches": [match]})
+
+    @patch("scoreboard.views.requests.get")
+    def test_public_score_refresh_reports_api_failure(self, mock_get):
+        mock_get.side_effect = requests.ConnectionError("API unavailable")
+
+        response = self.client.get(reverse("public_match_scores"))
+
+        self.assertEqual(response.status_code, 503)
+        self.assertEqual(
+            response.json(),
+            {"detail": "Live scores are temporarily unavailable."},
+        )
 
     def test_ui_health_check(self):
         response = self.client.get(reverse("health"))

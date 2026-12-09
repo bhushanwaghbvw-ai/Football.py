@@ -2,7 +2,7 @@
 
 The planned product organizes tournaments across AQM branches and sports including chess, tennis, football, and cricket. Its architecture uses a Django-rendered UI, a FastAPI service that owns application data and authorization, and PostgreSQL. Local development uses Docker Compose.
 
-The implementation completed through Sprint 4 is the football-only first vertical slice. Sprint 5 has started with branch administration and branch-scoped teams/grounds (T-025). The initial AQM branch names and mapping of existing records are still awaiting confirmation; tournament competitions, sport-specific results, and the multi-sport dashboard remain unfinished. Do not treat the dashboard as multi-sport capable yet.
+The implementation completed through Sprint 4 is the football-only first vertical slice. The public home page lists football match scores and refreshes them every five seconds. Sprint 5 has started with branch administration and branch-scoped teams/grounds (T-025). The initial AQM branch names and mapping of existing records are still awaiting confirmation; tournament competitions, sport-specific results, and the multi-sport dashboard remain unfinished. Do not treat the dashboard as multi-sport capable yet.
 
 ## Requirements
 

@@ -4,7 +4,7 @@ import requests
 from django.contrib import messages
 from django.http import HttpRequest, HttpResponse, JsonResponse
 from django.shortcuts import redirect, render
-from django.views.decorators.http import require_POST
+from django.views.decorators.http import require_GET, require_POST
 
 from scoreboard.api_client import api_detail, api_headers, api_url
 from scoreboard.forms import (
@@ -50,7 +50,43 @@ def role_required(role: str):
 
 
 def home(request: HttpRequest) -> HttpResponse:
-    return render(request, "scoreboard/home.html")
+    try:
+        matches = _fetch_public_matches()
+    except requests.RequestException:
+        matches = None
+    return render(
+        request,
+        "scoreboard/home.html",
+        {
+            "matches": matches or [],
+            "scores_unavailable": matches is None,
+        },
+    )
+
+
+def _fetch_public_matches() -> list[dict] | None:
+    response = requests.get(api_url("/api/matches"), timeout=5)
+    if response.status_code != 200:
+        return None
+    try:
+        matches = response.json()
+    except ValueError:
+        return None
+    return matches if isinstance(matches, list) else None
+
+
+@require_GET
+def public_match_scores(_request: HttpRequest) -> JsonResponse:
+    try:
+        matches = _fetch_public_matches()
+    except requests.RequestException:
+        matches = None
+    if matches is None:
+        return JsonResponse(
+            {"detail": "Live scores are temporarily unavailable."},
+            status=503,
+        )
+    return JsonResponse({"matches": matches})
 
 
 def health(_request: HttpRequest) -> JsonResponse:

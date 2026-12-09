@@ -33,14 +33,37 @@ class UpdateAccountForm(forms.Form):
     is_active = forms.BooleanField(required=False, label="Active")
 
 
+class BranchForm(forms.Form):
+    name = forms.CharField(max_length=100)
+
+
+class BranchUpdateForm(forms.Form):
+    name = forms.CharField(max_length=100)
+    is_active = forms.BooleanField(required=False, label="Active")
+
+
 class GroundForm(forms.Form):
+    branch_id = forms.ChoiceField(label="Branch")
     name = forms.CharField(max_length=100)
     description = forms.CharField(max_length=500, required=False)
 
+    def __init__(self, *args, branches: list[dict], **kwargs):
+        super().__init__(*args, **kwargs)
+        self.fields["branch_id"].choices = [
+            (str(branch["id"]), branch["name"]) for branch in branches
+        ]
+
 
 class TeamForm(forms.Form):
+    branch_id = forms.ChoiceField(label="Branch")
     name = forms.CharField(max_length=100)
     organization = forms.CharField(max_length=100, required=False)
+
+    def __init__(self, *args, branches: list[dict], **kwargs):
+        super().__init__(*args, **kwargs)
+        self.fields["branch_id"].choices = [
+            (str(branch["id"]), branch["name"]) for branch in branches
+        ]
 
 
 class MatchForm(forms.Form):
@@ -96,15 +119,29 @@ class MatchForm(forms.Form):
 
 
 class GroundUpdateForm(forms.Form):
+    branch_id = forms.ChoiceField(label="Branch")
     name = forms.CharField(max_length=100)
     description = forms.CharField(max_length=500, required=False)
     is_active = forms.BooleanField(required=False, label="Active")
 
+    def __init__(self, *args, branches: list[dict], **kwargs):
+        super().__init__(*args, **kwargs)
+        self.fields["branch_id"].choices = [
+            (str(branch["id"]), branch["name"]) for branch in branches
+        ]
+
 
 class TeamUpdateForm(forms.Form):
+    branch_id = forms.ChoiceField(label="Branch")
     name = forms.CharField(max_length=100)
     organization = forms.CharField(max_length=100, required=False)
     is_active = forms.BooleanField(required=False, label="Active")
+
+    def __init__(self, *args, branches: list[dict], **kwargs):
+        super().__init__(*args, **kwargs)
+        self.fields["branch_id"].choices = [
+            (str(branch["id"]), branch["name"]) for branch in branches
+        ]
 
 
 class MatchStatusForm(forms.Form):

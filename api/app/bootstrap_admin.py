@@ -14,10 +14,11 @@ def main() -> int:
     settings = get_settings()
     username = settings.bootstrap_admin_username.strip().lower()
     password = settings.bootstrap_admin_password
-    if not username or len(password) < 12:
+    minimum_password_length = 8 if settings.app_env.lower() == "development" else 12
+    if not username or len(password) < minimum_password_length:
         print(
             "Set BOOTSTRAP_ADMIN_USERNAME and a BOOTSTRAP_ADMIN_PASSWORD "
-            "of at least 12 characters in .env.",
+            f"of at least {minimum_password_length} characters in .env.",
             file=sys.stderr,
         )
         return 2

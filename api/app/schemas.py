@@ -51,7 +51,49 @@ class UserResponse(BaseModel):
     is_active: bool
 
 
+class BranchCreate(BaseModel):
+    name: str = Field(min_length=1, max_length=100)
+
+    @field_validator("name")
+    @classmethod
+    def normalize_name(cls, value: str) -> str:
+        normalized = value.strip()
+        if not normalized:
+            raise ValueError("Branch name cannot be blank.")
+        return normalized
+
+
+class BranchUpdate(BaseModel):
+    name: str | None = Field(default=None, min_length=1, max_length=100)
+    is_active: bool | None = None
+
+    @field_validator("name")
+    @classmethod
+    def normalize_name(cls, value: str | None) -> str | None:
+        if value is None:
+            return None
+        normalized = value.strip()
+        if not normalized:
+            raise ValueError("Branch name cannot be blank.")
+        return normalized
+
+    @model_validator(mode="after")
+    def require_changes(self):
+        if not self.model_fields_set:
+            raise ValueError("At least one field must be provided.")
+        return self
+
+
+class BranchResponse(BaseModel):
+    model_config = ConfigDict(from_attributes=True)
+
+    id: int
+    name: str
+    is_active: bool
+
+
 class GroundCreate(BaseModel):
+    branch_id: int = Field(gt=0)
     name: str = Field(min_length=1, max_length=100)
     description: str | None = Field(default=None, max_length=500)
 
@@ -65,6 +107,7 @@ class GroundCreate(BaseModel):
 
 
 class GroundUpdate(BaseModel):
+    branch_id: int | None = Field(default=None, gt=0)
     name: str | None = Field(default=None, min_length=1, max_length=100)
     description: str | None = Field(default=None, max_length=500)
     is_active: bool | None = None
@@ -90,12 +133,15 @@ class GroundResponse(BaseModel):
     model_config = ConfigDict(from_attributes=True)
 
     id: int
+    branch_id: int | None
+    branch_name: str | None
     name: str
     description: str | None
     is_active: bool
 
 
 class TeamCreate(BaseModel):
+    branch_id: int = Field(gt=0)
     name: str = Field(min_length=1, max_length=100)
     organization: str | None = Field(default=None, max_length=100)
 
@@ -109,6 +155,7 @@ class TeamCreate(BaseModel):
 
 
 class TeamUpdate(BaseModel):
+    branch_id: int | None = Field(default=None, gt=0)
     name: str | None = Field(default=None, min_length=1, max_length=100)
     organization: str | None = Field(default=None, max_length=100)
     is_active: bool | None = None
@@ -134,6 +181,8 @@ class TeamResponse(BaseModel):
     model_config = ConfigDict(from_attributes=True)
 
     id: int
+    branch_id: int | None
+    branch_name: str | None
     name: str
     organization: str | None
     is_active: bool
@@ -215,6 +264,8 @@ class MatchResponse(BaseModel):
     away_team_name: str
     ground_id: int
     ground_name: str
+    branch_id: int | None
+    branch_name: str | None
     referee_user_id: int
     referee_username: str
     scheduled_start_at: AwareDatetime

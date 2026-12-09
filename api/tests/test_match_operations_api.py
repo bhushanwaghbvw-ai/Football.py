@@ -1,6 +1,6 @@
 from datetime import datetime, timezone
 
-from app.models import AuditRecord, Match, MatchEvent, MatchStatus, Role, User
+from app.models import AuditRecord, Branch, Match, MatchEvent, MatchStatus, Role, User
 from app.security import hash_password
 
 
@@ -47,9 +47,12 @@ def create_fixtures(database):
     from app.models import Ground, Team, User
 
     with database.session_factory() as db:
-        ground = Ground(name="North Ground")
-        home = Team(name="Falcons")
-        away = Team(name="Tigers")
+        branch = Branch(name="Test Branch")
+        db.add(branch)
+        db.flush()
+        ground = Ground(name="North Ground", branch_id=branch.id)
+        home = Team(name="Falcons", branch_id=branch.id)
+        away = Team(name="Tigers", branch_id=branch.id)
         referee = User(
             username="assigned-referee",
             password_hash=hash_password("SecurePassword!123"),

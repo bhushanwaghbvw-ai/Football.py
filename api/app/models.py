@@ -54,10 +54,35 @@ class User(Base):
     )
 
 
+class Branch(Base):
+    __tablename__ = "branches"
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True)
+    name: Mapped[str] = mapped_column(String(100), nullable=False)
+    is_active: Mapped[bool] = mapped_column(Boolean, default=True, nullable=False)
+    created_at: Mapped[datetime] = mapped_column(
+        UTCDateTime(),
+        default=lambda: datetime.now(timezone.utc),
+        nullable=False,
+    )
+    updated_at: Mapped[datetime] = mapped_column(
+        UTCDateTime(),
+        default=lambda: datetime.now(timezone.utc),
+        onupdate=lambda: datetime.now(timezone.utc),
+        nullable=False,
+    )
+    __table_args__ = (
+        Index("uq_branches_name_lower", func.lower(literal_column("name")), unique=True),
+    )
+    grounds: Mapped[list["Ground"]] = relationship(back_populates="branch")
+    teams: Mapped[list["Team"]] = relationship(back_populates="branch")
+
+
 class Ground(Base):
     __tablename__ = "grounds"
 
     id: Mapped[int] = mapped_column(Integer, primary_key=True)
+    branch_id: Mapped[int | None] = mapped_column(ForeignKey("branches.id"))
     name: Mapped[str] = mapped_column(String(100), nullable=False)
     description: Mapped[str | None] = mapped_column(String(500))
     is_active: Mapped[bool] = mapped_column(Boolean, default=True, nullable=False)
@@ -72,14 +97,27 @@ class Ground(Base):
         onupdate=lambda: datetime.now(timezone.utc),
         nullable=False,
     )
-    __table_args__ = (Index("uq_grounds_name_lower", func.lower(literal_column("name")), unique=True),)
+    __table_args__ = (
+        Index(
+            "uq_grounds_branch_name_lower",
+            "branch_id",
+            func.lower(literal_column("name")),
+            unique=True,
+        ),
+    )
+    branch: Mapped["Branch | None"] = relationship(back_populates="grounds")
     matches: Mapped[list["Match"]] = relationship(back_populates="ground")
+
+    @property
+    def branch_name(self) -> str | None:
+        return self.branch.name if self.branch else None
 
 
 class Team(Base):
     __tablename__ = "teams"
 
     id: Mapped[int] = mapped_column(Integer, primary_key=True)
+    branch_id: Mapped[int | None] = mapped_column(ForeignKey("branches.id"))
     name: Mapped[str] = mapped_column(String(100), nullable=False)
     organization: Mapped[str | None] = mapped_column(String(100))
     is_active: Mapped[bool] = mapped_column(Boolean, default=True, nullable=False)
@@ -94,7 +132,15 @@ class Team(Base):
         onupdate=lambda: datetime.now(timezone.utc),
         nullable=False,
     )
-    __table_args__ = (Index("uq_teams_name_lower", func.lower(literal_column("name")), unique=True),)
+    __table_args__ = (
+        Index(
+            "uq_teams_branch_name_lower",
+            "branch_id",
+            func.lower(literal_column("name")),
+            unique=True,
+        ),
+    )
+    branch: Mapped["Branch | None"] = relationship(back_populates="teams")
     home_matches: Mapped[list["Match"]] = relationship(
         back_populates="home_team",
         foreign_keys="Match.home_team_id",
@@ -103,6 +149,10 @@ class Team(Base):
         back_populates="away_team",
         foreign_keys="Match.away_team_id",
     )
+
+    @property
+    def branch_name(self) -> str | None:
+        return self.branch.name if self.branch else None
 
 
 class Match(Base):

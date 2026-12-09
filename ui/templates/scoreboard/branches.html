@@ -1,0 +1,34 @@
+{% extends "scoreboard/base.html" %}
+
+{% block title %}Branches - AQM Tournament Scoreboard{% endblock %}
+
+{% block content %}
+    <h1>Branches</h1>
+    <h2>Add branch</h2>
+    <form method="post" action="{% url 'create_branch' %}">
+        {% csrf_token %}
+        <label for="branch-name">Name</label>
+        <input id="branch-name" name="name" maxlength="100" required>
+        <button type="submit">Add branch</button>
+    </form>
+
+    <h2>Manage branches</h2>
+    {% if branches %}
+        {% for branch in branches %}
+            <form method="post" action="{% url 'update_branch' branch.id %}">
+                {% csrf_token %}
+                <fieldset>
+                    <legend>{{ branch.name }}</legend>
+                    <label for="branch-name-{{ branch.id }}">Name</label>
+                    <input id="branch-name-{{ branch.id }}" name="name" value="{{ branch.name }}" maxlength="100" required>
+                    <label for="branch-active-{{ branch.id }}">Active</label>
+                    <input id="branch-active-{{ branch.id }}" type="checkbox" name="is_active" value="on" {% if branch.is_active %}checked{% endif %}>
+                    <button type="submit">Save branch</button>
+                    {% if not branch.is_active %}<span>Deactivated</span>{% endif %}
+                </fieldset>
+            </form>
+        {% endfor %}
+    {% else %}
+        <p>No branches have been configured.</p>
+    {% endif %}
+{% endblock %}

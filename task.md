@@ -1,6 +1,6 @@
 AQM TOURNAMENT SCOREBOARD - IMPLEMENTATION TASKS
-Source: requirements.text, Version 1.1
-Status: Sprints 1-4 football baseline implemented and locally verified; AQM multi-branch, multi-sport expansion is pending before the viewer dashboard.
+Source: requirements.text, Version 1.2
+Status: Sprints 1-4 football baseline implemented and locally verified; T-025 branch foundation is in progress. Initial branch seeding and legacy-record mapping remain pending confirmation of D-008 and D-009.
 
 TASK FORMAT
 [ ] Not started  [~] In progress  [x] Done
@@ -84,18 +84,18 @@ Acceptance: A correction updates the derived score where applicable and retains 
 
 DOMAIN EXPANSION - AQM BRANCHES AND MULTI-SPORT TOURNAMENTS
 
-T-025 [ ] Adding AQM branches and branch-scoped teams/grounds
+T-025 [~] Adding AQM branches and branch-scoped teams/grounds
 Description: Model AQM as the organization, configure its three current branches, allow future branch administration, and associate teams and grounds with their owning branch. Use branch-scoped team-name uniqueness.
 Depends on: T-003, T-005, T-006
 Acceptance: Three configured branches can operate independently; administrators can add/rename branches, create branch-owned teams/grounds, and schedule teams from different branches against each other.
 
 T-026 [ ] Modeling tournaments and sport competitions
-Description: Add tournament/event and sport-competition records so one tournament can contain separate chess, tennis, football, and later sport competitions, each with its own participating teams and fixtures.
+Description: Add tournament/event and sport-competition records so one tournament can contain separate chess, tennis, football, cricket, and later sport competitions, each with its own participating teams and fixtures.
 Depends on: T-025, T-007
 Acceptance: A tournament can contain multiple sports and fixtures without mixing their teams or schedules.
 
 T-027 [ ] Adding sport-specific fixture result formats
-Description: Replace the assumption that all fixtures score as football goals with validated sport profiles for football goal totals, tennis set results, and chess win/draw/loss results. Keep detailed chess aggregation, tennis variants, standings, and tie-break rules subject to product decisions.
+Description: Replace the assumption that all fixtures score as football goals with validated sport profiles for football goal totals, tennis set results, chess win/draw/loss results, and cricket innings totals (runs, wickets, overs, and fixture outcome). Keep detailed chess aggregation, tennis variants, cricket formats/innings rules, standings, and tie-break rules subject to product decisions.
 Depends on: T-026, T-007, T-009
 Acceptance: Each fixture result is validated and displayed according to its competition sport; football event-derived scoring remains correct.
 
@@ -154,7 +154,7 @@ Depends on: T-002, T-003, T-020, T-025, T-026, T-027, T-028
 Acceptance: Deployment and recovery steps are documented and a restore is verified.
 
 T-024 [ ] Complete MVP acceptance review
-Description: Run the acceptance scenarios AC-001 through AC-010 from requirements.text with administrator, official, and viewer accounts.
+Description: Run the acceptance scenarios AC-001 through AC-011 from requirements.text with administrator, official, and viewer accounts.
 Depends on: T-011, T-014, T-016, T-018, T-019, T-021, T-022, T-023, T-025, T-026, T-027, T-028
 Acceptance: All acceptance scenarios pass or have explicit release-blocking issues recorded.
 

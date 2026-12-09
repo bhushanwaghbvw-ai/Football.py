@@ -8,6 +8,8 @@ from django.views.decorators.http import require_POST
 
 from scoreboard.api_client import api_detail, api_headers, api_url
 from scoreboard.forms import (
+    BranchForm,
+    BranchUpdateForm,
     CreateAccountForm,
     EventCorrectionForm,
     GoalForm,
@@ -80,17 +82,26 @@ def _management_page(
     template: str,
     context_key: str,
 ) -> HttpResponse:
+    records = _management_records(request, endpoint)
+    if isinstance(records, HttpResponse):
+        return records
+    return render(request, template, {context_key: records})
+
+
+def _management_records(
+    request: HttpRequest,
+    endpoint: str,
+) -> list[dict] | HttpResponse:
     try:
         response = _admin_get(request, endpoint)
     except requests.RequestException:
         messages.error(request, "The management service is unavailable. Please try again.")
-        records = []
+        return []
     else:
         failure = _handle_api_get_error(request, response)
         if failure is not None:
             return failure
-        records = response.json()
-    return render(request, template, {context_key: records})
+        return response.json()
 
 
 def _handle_api_write_error(request: HttpRequest, response: requests.Response) -> bool:
@@ -220,22 +231,92 @@ def update_user(request: HttpRequest, user_id: int) -> HttpResponse:
 
 @administrator_required
 def ground_management(request: HttpRequest) -> HttpResponse:
+    grounds = _management_records(request, "/api/admin/grounds?include_inactive=true")
+    if isinstance(grounds, HttpResponse):
+        return grounds
+    branches = _management_records(request, "/api/admin/branches?include_inactive=true")
+    if isinstance(branches, HttpResponse):
+        return branches
+    return render(
+        request,
+        "scoreboard/grounds.html",
+        {
+            "grounds": grounds,
+            "branches": branches,
+            "active_branches": [branch for branch in branches if branch["is_active"]],
+        },
+    )
+
+
+@administrator_required
+def branch_management(request: HttpRequest) -> HttpResponse:
     return _management_page(
         request,
-        "/api/admin/grounds?include_inactive=true",
-        "scoreboard/grounds.html",
-        "grounds",
+        "/api/admin/branches?include_inactive=true",
+        "scoreboard/branches.html",
+        "branches",
     )
 
 
 @administrator_required
 @require_POST
-def create_ground(request: HttpRequest) -> HttpResponse:
-    form = GroundForm(request.POST)
+def create_branch(request: HttpRequest) -> HttpResponse:
+    form = BranchForm(request.POST)
     if not form.is_valid():
-        messages.error(request, "Please provide a valid ground name.")
+        messages.error(request, "Please provide a valid branch name.")
+        return redirect("branch_management")
+    try:
+        response = _admin_post(request, "/api/admin/branches", form.cleaned_data)
+    except requests.RequestException:
+        messages.error(request, "The management service is unavailable. No branch was created.")
+        return redirect("branch_management")
+    if _handle_api_write_error(request, response):
+        return redirect("login")
+    if response.status_code == 201:
+        messages.success(request, "Branch created.")
+    else:
+        messages.error(request, api_detail(response))
+    return redirect("branch_management")
+
+
+@administrator_required
+@require_POST
+def update_branch(request: HttpRequest, branch_id: int) -> HttpResponse:
+    form = BranchUpdateForm(request.POST)
+    if not form.is_valid():
+        messages.error(request, "Please provide a valid branch name.")
+        return redirect("branch_management")
+    try:
+        response = requests.patch(
+            api_url(f"/api/admin/branches/{branch_id}"),
+            json=form.cleaned_data,
+            headers=api_headers(request),
+            timeout=5,
+        )
+    except requests.RequestException:
+        messages.error(request, "The management service is unavailable. No branch change was saved.")
+        return redirect("branch_management")
+    if _handle_api_write_error(request, response):
+        return redirect("login")
+    if response.status_code == 200:
+        messages.success(request, "Branch updated.")
+    else:
+        messages.error(request, api_detail(response))
+    return redirect("branch_management")
+
+
+@administrator_required
+@require_POST
+def create_ground(request: HttpRequest) -> HttpResponse:
+    branches = _management_records(request, "/api/admin/branches")
+    if isinstance(branches, HttpResponse):
+        return branches
+    form = GroundForm(request.POST, branches=branches)
+    if not form.is_valid():
+        messages.error(request, "Choose an active branch and provide a valid ground name.")
         return redirect("ground_management")
     payload = form.cleaned_data
+    payload["branch_id"] = int(payload["branch_id"])
     payload["description"] = payload["description"].strip() or None
     try:
         response = _admin_post(request, "/api/admin/grounds", payload)
@@ -254,14 +335,21 @@ def create_ground(request: HttpRequest) -> HttpResponse:
 @administrator_required
 @require_POST
 def update_ground(request: HttpRequest, ground_id: int) -> HttpResponse:
-    form = GroundUpdateForm(request.POST)
+    branches = _management_records(
+        request,
+        "/api/admin/branches?include_inactive=true",
+    )
+    if isinstance(branches, HttpResponse):
+        return branches
+    form = GroundUpdateForm(request.POST, branches=branches)
     if not form.is_valid():
-        messages.error(request, "Please provide a valid ground name.")
+        messages.error(request, "Choose a branch and provide a valid ground name.")
         return redirect("ground_management")
     try:
         response = requests.patch(
             api_url(f"/api/admin/grounds/{ground_id}"),
             json={
+                "branch_id": int(form.cleaned_data["branch_id"]),
                 "name": form.cleaned_data["name"],
                 "description": form.cleaned_data["description"].strip() or None,
                 "is_active": form.cleaned_data["is_active"],
@@ -283,22 +371,35 @@ def update_ground(request: HttpRequest, ground_id: int) -> HttpResponse:
 
 @administrator_required
 def team_management(request: HttpRequest) -> HttpResponse:
-    return _management_page(
+    teams = _management_records(request, "/api/admin/teams?include_inactive=true")
+    if isinstance(teams, HttpResponse):
+        return teams
+    branches = _management_records(request, "/api/admin/branches?include_inactive=true")
+    if isinstance(branches, HttpResponse):
+        return branches
+    return render(
         request,
-        "/api/admin/teams?include_inactive=true",
         "scoreboard/teams.html",
-        "teams",
+        {
+            "teams": teams,
+            "branches": branches,
+            "active_branches": [branch for branch in branches if branch["is_active"]],
+        },
     )
 
 
 @administrator_required
 @require_POST
 def create_team(request: HttpRequest) -> HttpResponse:
-    form = TeamForm(request.POST)
+    branches = _management_records(request, "/api/admin/branches")
+    if isinstance(branches, HttpResponse):
+        return branches
+    form = TeamForm(request.POST, branches=branches)
     if not form.is_valid():
-        messages.error(request, "Please provide a valid team name.")
+        messages.error(request, "Choose an active branch and provide a valid team name.")
         return redirect("team_management")
     payload = form.cleaned_data
+    payload["branch_id"] = int(payload["branch_id"])
     payload["organization"] = payload["organization"].strip() or None
     try:
         response = _admin_post(request, "/api/admin/teams", payload)
@@ -317,14 +418,21 @@ def create_team(request: HttpRequest) -> HttpResponse:
 @administrator_required
 @require_POST
 def update_team(request: HttpRequest, team_id: int) -> HttpResponse:
-    form = TeamUpdateForm(request.POST)
+    branches = _management_records(
+        request,
+        "/api/admin/branches?include_inactive=true",
+    )
+    if isinstance(branches, HttpResponse):
+        return branches
+    form = TeamUpdateForm(request.POST, branches=branches)
     if not form.is_valid():
-        messages.error(request, "Please provide a valid team name.")
+        messages.error(request, "Choose a branch and provide a valid team name.")
         return redirect("team_management")
     try:
         response = requests.patch(
             api_url(f"/api/admin/teams/{team_id}"),
             json={
+                "branch_id": int(form.cleaned_data["branch_id"]),
                 "name": form.cleaned_data["name"],
                 "organization": form.cleaned_data["organization"].strip() or None,
                 "is_active": form.cleaned_data["is_active"],

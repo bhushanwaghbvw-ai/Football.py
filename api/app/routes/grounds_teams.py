@@ -1,6 +1,6 @@
 from typing import Any
 
-from fastapi import APIRouter, Depends, HTTPException, status
+from fastapi import APIRouter, Depends, HTTPException, Query, status
 from sqlalchemy import select
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
@@ -9,6 +9,7 @@ from app.audit import record_audit
 from app.db import get_db
 from app.dependencies import require_administrator
 from app.models import Ground, Team, User
+from app.records import ensure_active_branch
 from app.schemas import (
     GroundCreate,
     GroundResponse,
@@ -45,12 +46,15 @@ def _update_record(
 @router.get("/grounds", response_model=list[GroundResponse])
 def list_grounds(
     include_inactive: bool = False,
+    branch_id: int | None = Query(default=None, gt=0),
     _: User = Depends(require_administrator),
     db: Session = Depends(get_db),
 ) -> list[Ground]:
     statement = select(Ground).order_by(Ground.name)
     if not include_inactive:
         statement = statement.where(Ground.is_active.is_(True))
+    if branch_id is not None:
+        statement = statement.where(Ground.branch_id == branch_id)
     return list(db.scalars(statement).all())
 
 
@@ -60,7 +64,12 @@ def create_ground(
     actor: User = Depends(require_administrator),
     db: Session = Depends(get_db),
 ) -> Ground:
-    ground = Ground(name=payload.name, description=payload.description)
+    ensure_active_branch(db, payload.branch_id)
+    ground = Ground(
+        branch_id=payload.branch_id,
+        name=payload.name,
+        description=payload.description,
+    )
     db.add(ground)
     try:
         db.flush()
@@ -73,7 +82,12 @@ def create_ground(
         "ground",
         ground.id,
         "created",
-        after_values={"name": ground.name, "description": ground.description, "is_active": True},
+        after_values={
+            "branch_id": ground.branch_id,
+            "name": ground.name,
+            "description": ground.description,
+            "is_active": True,
+        },
     )
     try:
         db.commit()
@@ -97,6 +111,8 @@ def update_ground(
     changes = payload.model_dump(exclude_unset=True)
     if any(value is None for field, value in changes.items() if field != "description"):
         raise HTTPException(status_code=422, detail="Ground name and active state cannot be null.")
+    if "branch_id" in changes and changes["branch_id"] != ground.branch_id:
+        ensure_active_branch(db, changes["branch_id"])
     _update_record(ground, changes, db, actor, "ground")
     return ground
 
@@ -104,12 +120,15 @@ def update_ground(
 @router.get("/teams", response_model=list[TeamResponse])
 def list_teams(
     include_inactive: bool = False,
+    branch_id: int | None = Query(default=None, gt=0),
     _: User = Depends(require_administrator),
     db: Session = Depends(get_db),
 ) -> list[Team]:
     statement = select(Team).order_by(Team.name)
     if not include_inactive:
         statement = statement.where(Team.is_active.is_(True))
+    if branch_id is not None:
+        statement = statement.where(Team.branch_id == branch_id)
     return list(db.scalars(statement).all())
 
 
@@ -119,7 +138,12 @@ def create_team(
     actor: User = Depends(require_administrator),
     db: Session = Depends(get_db),
 ) -> Team:
-    team = Team(name=payload.name, organization=payload.organization)
+    ensure_active_branch(db, payload.branch_id)
+    team = Team(
+        branch_id=payload.branch_id,
+        name=payload.name,
+        organization=payload.organization,
+    )
     db.add(team)
     try:
         db.flush()
@@ -132,7 +156,12 @@ def create_team(
         "team",
         team.id,
         "created",
-        after_values={"name": team.name, "organization": team.organization, "is_active": True},
+        after_values={
+            "branch_id": team.branch_id,
+            "name": team.name,
+            "organization": team.organization,
+            "is_active": True,
+        },
     )
     try:
         db.commit()
@@ -156,5 +185,7 @@ def update_team(
     changes = payload.model_dump(exclude_unset=True)
     if any(value is None for field, value in changes.items() if field != "organization"):
         raise HTTPException(status_code=422, detail="Team name and active state cannot be null.")
+    if "branch_id" in changes and changes["branch_id"] != team.branch_id:
+        ensure_active_branch(db, changes["branch_id"])
     _update_record(team, changes, db, actor, "team")
     return team

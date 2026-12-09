@@ -1,12 +1,12 @@
 AQM TOURNAMENT SCOREBOARD
 SOFTWARE REQUIREMENTS SPECIFICATION
 
-Version: 1.1
+Version: 1.2
 Status: Draft
 
 1. PURPOSE
 
-This document defines the requirements for an AQM web application that organizes tournaments across three branches and displays concurrent fixtures and results for sports including chess, tennis, and football.
+This document defines the requirements for an AQM web application that organizes tournaments across three branches and displays concurrent fixtures and results for sports including chess, tennis, football, and cricket.
 
 2. SCOPE
 
@@ -111,10 +111,10 @@ FR-021 AQM branch management
 The system shall configure AQM's three current branches initially and allow administrators to add, rename, and deactivate branches. The branch names shall be supplied by AQM.
 
 FR-022 Tournament and sport competition management
-The system shall allow a tournament/event to contain multiple sport competitions. Each competition shall select one sport and contain its participating internal teams and fixtures. Chess, tennis, and football shall be represented as distinct sports.
+The system shall allow a tournament/event to contain multiple sport competitions. Each competition shall select one sport and contain its participating internal teams and fixtures. Chess, tennis, football, and cricket shall be represented as distinct sports.
 
 FR-023 Sport-aware results
-The system shall validate and retain a result format appropriate to each fixture's sport. Initial fixture-level representations shall include football goal scores, tennis set results, and chess win/draw/loss results. Detailed tennis formats, chess team/board aggregation, tournament standings, and tie-break rules remain subject to product confirmation.
+The system shall validate and retain a result format appropriate to each fixture's sport. Initial fixture-level representations shall include football goal scores, tennis set results, chess win/draw/loss results, and cricket innings totals (runs, wickets, overs, and fixture outcome). Detailed tennis formats, chess team/board aggregation, cricket formats and innings rules, tournament standings, and tie-break rules remain subject to product confirmation.
 
 FR-024 Concurrent branch tournaments
 The system shall allow fixtures across multiple branches and sports to be scheduled and updated concurrently. Teams shall belong to a branch and may compete against teams from other branches. Ground conflict checks shall apply to the same physical ground regardless of sport or tournament.
@@ -129,7 +129,7 @@ The system shall allow fixtures across multiple branches and sports to be schedu
 5.2 Sport
 - Unique identifier and name
 - Result-format/profile identifier and version used to validate fixture results
-- Initial profiles: football, tennis, and chess
+- Initial profiles: football, tennis, chess, and cricket
 
 5.3 Tournament and sport competition
 - Tournament identifier, name, and lifecycle/status
@@ -247,15 +247,17 @@ AC-007 A result correction requires a reason and leaves an audit record identify
 
 AC-008 A fixture assigned to a ground cannot be silently double-booked at an overlapping time, even across sports or tournaments; fixtures on different branches/grounds can proceed concurrently.
 
-AC-009 A tournament can contain separate chess, tennis, and football competitions, and branch teams can participate in their fixtures.
+AC-009 A tournament can contain separate chess, tennis, football, and cricket competitions, and branch teams can participate in their fixtures.
 
 AC-010 Fixtures in different sports and branches can be scheduled and updated concurrently without mixing their teams or results.
+
+AC-011 A cricket fixture records and displays its innings runs, wickets, overs, and fixture outcome using cricket result fields, not football goal scoring.
 
 9. OPEN QUESTIONS
 
 - Should viewers be public, or must they sign in?
 - Which tournament formats are required at launch (round robin, knockout, group stage, or another format)?
-- How should chess team matches aggregate board-level wins/draws/losses, and which tennis set/tiebreak rules should be supported?
+- How should chess team matches aggregate board-level wins/draws/losses, which tennis set/tiebreak rules should be supported, and which cricket format/innings rules should apply?
 - Should individual chess players and tennis singles/doubles entrants be supported in a later release?
 - What are the names of AQM's three initial branches, and should users/officials be branch-scoped?
 - Which match rules are required (halves, match clock, stoppage time, extra time, penalties)?

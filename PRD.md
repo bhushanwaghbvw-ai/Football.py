@@ -2,7 +2,7 @@
 
 ## 1. Product summary
 
-Build a Python-based web application for AQM to organize and follow tournaments across its three branches. A tournament can include multiple sports, such as chess, tennis, and football, with branch-affiliated internal teams competing in sport-specific fixtures. Administrators manage branches, teams, tournaments, grounds, fixtures, and accounts; assigned officials record results; viewers follow concurrent activity across branches from one dashboard.
+Build a Python-based web application for AQM to organize and follow tournaments across its three branches. A tournament can include multiple sports, such as chess, tennis, football, and cricket, with branch-affiliated internal teams competing in sport-specific fixtures. Administrators manage branches, teams, tournaments, grounds, fixtures, and accounts; assigned officials record results; viewers follow concurrent activity across branches from one dashboard.
 
 ## 2. Problem and goals
 
@@ -42,7 +42,7 @@ Access must be enforced by the server, not just by hiding interface controls. An
 
 1. Sign in.
 2. Select one of AQM's configured branches and create or select its internal teams and grounds.
-3. Create a tournament and add one or more sport competitions, such as chess, tennis, and football.
+3. Create a tournament and add one or more sport competitions, such as chess, tennis, football, and cricket.
 4. Schedule fixtures between participating branch teams, choose a host ground and time, and assign an official.
 5. Review concurrent fixtures from all branches on the tournament dashboard.
 
@@ -50,7 +50,7 @@ Access must be enforced by the server, not just by hiding interface controls. An
 
 1. Sign in and open an assigned fixture.
 2. Start the fixture.
-3. Record a result using the scoring format for its sport (for example, football goals, tennis set scores, or a chess win/draw/loss).
+3. Record a result using the scoring format for its sport (for example, football goals, tennis set scores, a chess win/draw/loss, or cricket innings totals).
 4. Correct a result if needed, providing a reason.
 5. Finish the fixture and confirm its result.
 
@@ -85,9 +85,9 @@ Access must be enforced by the server, not just by hiding interface controls. An
 ### Sport-specific results
 
 - Do not assume every sport is scored as football goals. The result model must identify the sport and retain a validated result in that sport's format.
-- Initial sport profiles are football (goal-derived score), tennis (set-based result), and chess (win/draw/loss result). These are fixture-level representations; detailed rule enforcement, tournament tie-breaks, board/round aggregation, and tennis scoring variants require product decisions before implementation.
+- Initial sport profiles are football (goal-derived score), tennis (set-based result), chess (win/draw/loss result), and cricket (innings runs, wickets, overs, and fixture outcome). These are fixture-level representations; detailed rule enforcement, tournament tie-breaks, board/round aggregation, tennis scoring variants, and cricket formats/innings rules require product decisions before implementation.
 - Keep score/result calculation isolated by sport so additional sports do not require changing the shared tournament and branch model.
-- The initial release tracks internal teams as entrants. For chess or tennis fixtures, an internal team represents the branch entry; individual participant identities and per-player statistics are deferred.
+- The initial release tracks internal teams as entrants. For chess, tennis, or cricket fixtures, an internal team represents the branch entry; individual participant identities, ball-by-ball records, and per-player statistics are deferred.
 
 ### Official fixture operations
 
@@ -127,7 +127,7 @@ Access must be enforced by the server, not just by hiding interface controls. An
 - A tournament is the umbrella event; it contains one or more sport-specific competitions, each of which contains fixtures between internal teams.
 - The first deployment is configured with AQM's current three branches; branch names and initial team lists must be provided during setup. The branch model remains extensible.
 - Fixtures are team-versus-team in the MVP. Individual competitors, doubles/team line-ups, and per-player results are not tracked.
-- Sport results use football goals, tennis sets, or chess win/draw/loss at fixture level initially. Exact tennis formats, chess team/board aggregation, and tournament standings/tie-break rules must be confirmed before finalizing scoring behavior.
+- Sport results use football goals, tennis sets, chess win/draw/loss, or cricket innings totals at fixture level initially. Exact tennis formats, chess team/board aggregation, cricket formats and innings rules, and tournament standings/tie-break rules must be confirmed before finalizing scoring behavior.
 - Match durations and sport rules vary. Scheduling duration is separate from sport-specific play rules.
 - The product owner should confirm whether viewers should instead be restricted to signed-in users and the desired tournament formats before implementation.
 
@@ -174,7 +174,7 @@ flowchart LR
     Branch --> Ground["Ground"]
     AQM --> Tournament["Tournament / event"]
     Tournament --> Competition["Sport competition"]
-    Competition --> Sport["Sport profile<br/>chess, tennis, football"]
+    Competition --> Sport["Sport profile<br/>chess, tennis, football, cricket"]
     Competition --> Fixture["Fixture"]
     Competition --> Entry["Eligible team entry"]
     Team --> Entry
@@ -327,8 +327,8 @@ Plan for six two-week sprints. Each sprint should end with a working, reviewable
 **Goal:** Extend the football baseline to AQM's multi-branch, multi-sport tournament model and deliver the public experience for following concurrent fixtures.
 
 - Add the AQM organization/branch model, seed the initial three branches, and scope internal teams and grounds to branches.
-- Add tournaments, sport competitions, and fixtures so one event can include chess, tennis, football, and later sports across multiple branches.
-- Add sport-aware result handling for football goals, tennis set results, and chess win/draw/loss; resolve detailed rules and tournament formats before implementation.
+- Add tournaments, sport competitions, and fixtures so one event can include chess, tennis, football, cricket, and later sports across multiple branches.
+- Add sport-aware result handling for football goals, tennis set results, chess win/draw/loss, and cricket innings totals; resolve detailed rules and tournament formats before implementation.
 - Add the necessary API and Django setup/forms for branches, tournament competitions, and fixtures, and migrate existing football records without losing audit history.
 - Build Django dashboard and fixture-detail pages using data from FastAPI for scheduled, live, paused, completed, and cancelled fixtures, grouped or filtered by tournament, sport, branch, ground, and status.
 - Show ground, branch, tournament, sport, teams, kickoff time, status, and the appropriate result; add team search.

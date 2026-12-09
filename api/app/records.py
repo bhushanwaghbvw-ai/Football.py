@@ -4,7 +4,7 @@ from fastapi import HTTPException, status
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
-from app.models import Ground, Match, MatchStatus, Role, Team, User
+from app.models import Branch, Ground, Match, MatchStatus, Role, Team, User
 
 
 CONFLICT_STATUSES = (MatchStatus.SCHEDULED, MatchStatus.LIVE, MatchStatus.PAUSED)
@@ -14,6 +14,9 @@ def ensure_active_ground(db: Session, ground_id: int) -> Ground:
     ground = db.get(Ground, ground_id)
     if ground is None or not ground.is_active:
         raise HTTPException(status_code=422, detail="Choose an active ground.")
+    if ground.branch_id is None:
+        raise HTTPException(status_code=422, detail="Assign the ground to an active branch.")
+    ensure_active_branch(db, ground.branch_id)
     return ground
 
 
@@ -21,7 +24,17 @@ def ensure_active_team(db: Session, team_id: int) -> Team:
     team = db.get(Team, team_id)
     if team is None or not team.is_active:
         raise HTTPException(status_code=422, detail="Choose an active team.")
+    if team.branch_id is None:
+        raise HTTPException(status_code=422, detail="Assign the team to an active branch.")
+    ensure_active_branch(db, team.branch_id)
     return team
+
+
+def ensure_active_branch(db: Session, branch_id: int) -> Branch:
+    branch = db.get(Branch, branch_id)
+    if branch is None or not branch.is_active:
+        raise HTTPException(status_code=422, detail="Choose an active branch.")
+    return branch
 
 
 def ensure_assigned_referee(db: Session, user_id: int) -> User:

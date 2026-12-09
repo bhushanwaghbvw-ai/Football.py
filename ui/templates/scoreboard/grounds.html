@@ -7,6 +7,13 @@
     <h2>Add ground</h2>
     <form method="post" action="{% url 'create_ground' %}">
         {% csrf_token %}
+        <label for="ground-branch">Branch</label>
+        <select id="ground-branch" name="branch_id" required>
+            <option value="">Select a branch</option>
+            {% for branch in active_branches %}
+                <option value="{{ branch.id }}">{{ branch.name }}</option>
+            {% endfor %}
+        </select>
         <label for="ground-name">Name</label>
         <input id="ground-name" name="name" maxlength="100" required>
         <label for="ground-description">Location or description</label>
@@ -21,6 +28,15 @@
                 {% csrf_token %}
                 <fieldset>
                     <legend>{{ ground.name }}</legend>
+                    <label for="ground-branch-{{ ground.id }}">Branch</label>
+                    <select id="ground-branch-{{ ground.id }}" name="branch_id" required>
+                        <option value="" {% if not ground.branch_id %}selected{% endif %}>Select a branch</option>
+                        {% for branch in branches %}
+                            <option value="{{ branch.id }}" {% if ground.branch_id == branch.id %}selected{% endif %}>
+                                {{ branch.name }}{% if not branch.is_active %} (inactive){% endif %}
+                            </option>
+                        {% endfor %}
+                    </select>
                     <label for="ground-name-{{ ground.id }}">Name</label>
                     <input id="ground-name-{{ ground.id }}" name="name" value="{{ ground.name }}" maxlength="100" required>
                     <label for="ground-description-{{ ground.id }}">Location or description</label>

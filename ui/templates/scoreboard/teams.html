@@ -7,6 +7,13 @@
     <h2>Add team</h2>
     <form method="post" action="{% url 'create_team' %}">
         {% csrf_token %}
+        <label for="team-branch">Branch</label>
+        <select id="team-branch" name="branch_id" required>
+            <option value="">Select a branch</option>
+            {% for branch in active_branches %}
+                <option value="{{ branch.id }}">{{ branch.name }}</option>
+            {% endfor %}
+        </select>
         <label for="team-name">Name</label>
         <input id="team-name" name="name" maxlength="100" required>
         <label for="team-organization">Competition or organization</label>
@@ -21,6 +28,15 @@
                 {% csrf_token %}
                 <fieldset>
                     <legend>{{ team.name }}</legend>
+                    <label for="team-branch-{{ team.id }}">Branch</label>
+                    <select id="team-branch-{{ team.id }}" name="branch_id" required>
+                        <option value="" {% if not team.branch_id %}selected{% endif %}>Select a branch</option>
+                        {% for branch in branches %}
+                            <option value="{{ branch.id }}" {% if team.branch_id == branch.id %}selected{% endif %}>
+                                {{ branch.name }}{% if not branch.is_active %} (inactive){% endif %}
+                            </option>
+                        {% endfor %}
+                    </select>
                     <label for="team-name-{{ team.id }}">Name</label>
                     <input id="team-name-{{ team.id }}" name="name" value="{{ team.name }}" maxlength="100" required>
                     <label for="team-organization-{{ team.id }}">Competition or organization</label>

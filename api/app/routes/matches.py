@@ -7,7 +7,7 @@ from sqlalchemy.orm import Session, selectinload
 from app.audit import record_audit
 from app.db import get_db
 from app.dependencies import get_current_user, require_administrator
-from app.models import Ground, Match, MatchStatus, MatchEvent, Role, Team, User
+from app.models import Branch, Ground, Match, MatchStatus, MatchEvent, Role, Team, User
 from app.records import (
     CONFLICT_STATUSES,
     ensure_active_ground,
@@ -44,6 +44,8 @@ def serialize_match(match: Match) -> MatchResponse:
         away_team_name=match.away_team.name,
         ground_id=match.ground_id,
         ground_name=match.ground.name,
+        branch_id=match.ground.branch_id,
+        branch_name=match.ground.branch_name,
         referee_user_id=match.referee_user_id,
         referee_username=match.referee.username,
         scheduled_start_at=match.scheduled_start_at,
@@ -344,9 +346,17 @@ def ground_lookup(
     db: Session = Depends(get_db),
 ) -> list[dict]:
     return [
-        {"id": ground.id, "name": ground.name}
+        {
+            "id": ground.id,
+            "name": ground.name,
+            "branch_id": ground.branch_id,
+            "branch_name": ground.branch_name,
+        }
         for ground in db.scalars(
-            select(Ground).where(Ground.is_active.is_(True)).order_by(Ground.name)
+            select(Ground)
+            .join(Branch, Ground.branch_id == Branch.id)
+            .where(Ground.is_active.is_(True), Branch.is_active.is_(True))
+            .order_by(Ground.name)
         ).all()
     ]
 
@@ -357,9 +367,17 @@ def team_lookup(
     db: Session = Depends(get_db),
 ) -> list[dict]:
     return [
-        {"id": team.id, "name": team.name}
+        {
+            "id": team.id,
+            "name": team.name,
+            "branch_id": team.branch_id,
+            "branch_name": team.branch_name,
+        }
         for team in db.scalars(
-            select(Team).where(Team.is_active.is_(True)).order_by(Team.name)
+            select(Team)
+            .join(Branch, Team.branch_id == Branch.id)
+            .where(Team.is_active.is_(True), Branch.is_active.is_(True))
+            .order_by(Team.name)
         ).all()
     ]
 

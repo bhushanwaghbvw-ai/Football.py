@@ -2,7 +2,7 @@ from datetime import datetime, timedelta, timezone
 
 from sqlalchemy import select
 
-from app.models import AuditRecord, Ground, Match, Role, Team, User
+from app.models import AuditRecord, Branch, Ground, Match, Role, Team, User
 from app.security import hash_password
 
 
@@ -31,9 +31,15 @@ def auth_header(client, username: str) -> dict[str, str]:
 
 def create_fixtures(database):
     with database.session_factory() as db:
+        branch = Branch(name="Test Branch")
         ground = Ground(name="North Ground", description="North side")
         home = Team(name="Falcons")
         away = Team(name="Tigers")
+        db.add(branch)
+        db.flush()
+        ground.branch_id = branch.id
+        home.branch_id = branch.id
+        away.branch_id = branch.id
         referee = User(
             username="referee1",
             password_hash=hash_password("SecurePassword!123"),
@@ -59,16 +65,29 @@ def create_match_payload(ground_id, home_id, away_id, referee_id, start=None):
 def test_admin_manages_grounds_and_teams_with_case_insensitive_uniqueness(client, test_database):
     create_account(test_database, "admin1", Role.ADMINISTRATOR)
     headers = auth_header(client, "admin1")
+    branch = client.post(
+        "/api/admin/branches",
+        headers=headers,
+        json={"name": "North Branch"},
+    ).json()
 
     ground = client.post(
         "/api/admin/grounds",
         headers=headers,
-        json={"name": "  North Ground ", "description": "Field 1"},
+        json={
+            "branch_id": branch["id"],
+            "name": "  North Ground ",
+            "description": "Field 1",
+        },
     )
     team = client.post(
         "/api/admin/teams",
         headers=headers,
-        json={"name": "Falcons", "organization": "Local League"},
+        json={
+            "branch_id": branch["id"],
+            "name": "Falcons",
+            "organization": "Local League",
+        },
     )
     assert ground.status_code == 201
     assert ground.json()["name"] == "North Ground"
@@ -77,12 +96,12 @@ def test_admin_manages_grounds_and_teams_with_case_insensitive_uniqueness(client
     duplicate_ground = client.post(
         "/api/admin/grounds",
         headers=headers,
-        json={"name": "north ground"},
+        json={"branch_id": branch["id"], "name": "north ground"},
     )
     duplicate_team = client.post(
         "/api/admin/teams",
         headers=headers,
-        json={"name": "FALCONS"},
+        json={"branch_id": branch["id"], "name": "FALCONS"},
     )
     assert duplicate_ground.status_code == 409
     assert duplicate_team.status_code == 409

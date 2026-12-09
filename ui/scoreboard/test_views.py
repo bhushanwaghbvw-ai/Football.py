@@ -218,16 +218,58 @@ class SprintThreeAdminWorkflowTests(SimpleTestCase):
 
     @patch("scoreboard.views.requests.get")
     def test_ground_management_page_uses_api_data(self, mock_get):
-        mock_get.return_value = Mock(status_code=200)
-        mock_get.return_value.json.return_value = [
+        grounds_response = Mock(status_code=200)
+        grounds_response.json.return_value = [
             {"id": 1, "name": "North Ground", "description": None, "is_active": True}
         ]
+        branches_response = Mock(status_code=200)
+        branches_response.json.return_value = [
+            {"id": 1, "name": "North", "is_active": True}
+        ]
+        mock_get.side_effect = [grounds_response, branches_response]
 
         response = self.client.get(reverse("ground_management"), HTTP_HOST="localhost")
 
         self.assertEqual(response.status_code, 200)
         self.assertContains(response, "North Ground")
+        self.assertContains(response, "North")
         self.assertEqual(mock_get.call_args.kwargs["headers"]["Authorization"], "Bearer admin-token")
+
+    @patch("scoreboard.views.requests.get")
+    def test_branch_management_page_uses_api_data(self, mock_get):
+        mock_get.return_value = Mock(status_code=200)
+        mock_get.return_value.json.return_value = [
+            {"id": 1, "name": "North", "is_active": True}
+        ]
+
+        response = self.client.get(reverse("branch_management"), HTTP_HOST="localhost")
+
+        self.assertEqual(response.status_code, 200)
+        self.assertContains(response, "North")
+        self.assertContains(response, "Add branch")
+
+    @patch("scoreboard.views.requests.get")
+    @patch("scoreboard.views.requests.post")
+    def test_admin_creates_branch_owned_team_via_api(self, mock_post, mock_get):
+        branches_response = Mock(status_code=200)
+        branches_response.json.return_value = [
+            {"id": 3, "name": "West", "is_active": True}
+        ]
+        mock_get.return_value = branches_response
+        mock_post.return_value = Mock(status_code=201)
+        csrf = self.client.get(reverse("login")).cookies["csrftoken"].value
+
+        response = self.client.post(
+            reverse("create_team"),
+            {"branch_id": "3", "name": "Falcons", "organization": "Local"},
+            HTTP_X_CSRFTOKEN=csrf,
+        )
+
+        self.assertRedirects(response, reverse("team_management"))
+        self.assertEqual(
+            mock_post.call_args.kwargs["json"],
+            {"branch_id": 3, "name": "Falcons", "organization": "Local"},
+        )
 
     @patch("scoreboard.views.requests.get")
     @patch("scoreboard.views.requests.post")

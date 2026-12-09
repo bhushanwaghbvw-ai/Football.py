@@ -7,7 +7,7 @@
 - Use `task.md` as the implementation checklist. Respect task dependencies and update task status only when the corresponding work is actually complete.
 - If these sources conflict or leave a product decision unresolved, call it out before making a consequential assumption.
 - The target product is an AQM tournament system: one tournament can contain multiple sport competitions across three initially configured, extensible branches; internal teams belong to branches.
-- Chess, tennis, and football require distinct fixture result formats. Do not reuse football goal scoring as a universal result model.
+- Chess, tennis, football, and cricket require distinct fixture result formats. Do not reuse football goal scoring as a universal result model.
 - The code completed through Sprint 4 is a football-only baseline. Complete tasks T-025 through T-028 before implementing the multi-sport dashboard or claiming branch/tournament support.
 
 ## Build workflow

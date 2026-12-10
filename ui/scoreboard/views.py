@@ -18,6 +18,7 @@ from scoreboard.forms import (
     LoginForm,
     MatchForm,
     MatchStatusForm,
+    SignupForm,
     TeamForm,
     TeamUpdateForm,
     UpdateAccountForm,
@@ -50,37 +51,37 @@ def role_required(role: str):
 
 
 def home(request: HttpRequest) -> HttpResponse:
-    try:
-        matches = _fetch_public_matches()
-    except requests.RequestException:
-        matches = None
+    matches, match_error = _fetch_public_matches()
     return render(
         request,
         "scoreboard/home.html",
         {
             "matches": matches or [],
             "scores_unavailable": matches is None,
+            "match_error": match_error,
         },
     )
 
 
-def _fetch_public_matches() -> list[dict] | None:
-    response = requests.get(api_url("/api/matches"), timeout=5)
+def _fetch_public_matches() -> tuple[list[dict] | None, str | None]:
+    try:
+        response = requests.get(api_url("/api/matches"), timeout=5)
+    except requests.RequestException:
+        return None, "The score service is unavailable. Please try again."
     if response.status_code != 200:
-        return None
+        return None, api_detail(response)
     try:
         matches = response.json()
     except ValueError:
-        return None
-    return matches if isinstance(matches, list) else None
+        return None, "The score service returned an invalid response."
+    if not isinstance(matches, list):
+        return None, "The score service returned an invalid response."
+    return matches, None
 
 
 @require_GET
 def public_match_scores(_request: HttpRequest) -> JsonResponse:
-    try:
-        matches = _fetch_public_matches()
-    except requests.RequestException:
-        matches = None
+    matches, _error = _fetch_public_matches()
     if matches is None:
         return JsonResponse(
             {"detail": "Live scores are temporarily unavailable."},
@@ -193,6 +194,42 @@ def login_view(request: HttpRequest) -> HttpResponse:
     else:
         form = LoginForm()
     return render(request, "scoreboard/login.html", {"form": form})
+
+
+def signup_view(request: HttpRequest) -> HttpResponse:
+    if request.method == "POST":
+        form = SignupForm(request.POST)
+        if form.is_valid():
+            payload = {
+                "full_name": form.cleaned_data["full_name"],
+                "mobile_number": form.cleaned_data["mobile_number"],
+                "password": form.cleaned_data["password"],
+            }
+            try:
+                response = requests.post(
+                    api_url("/api/auth/register"),
+                    json=payload,
+                    timeout=5,
+                )
+            except requests.RequestException:
+                messages.error(request, "The sign-up service is unavailable. Please try again.")
+            else:
+                if response.status_code == 201:
+                    messages.success(
+                        request,
+                        "Welcome! Your account is ready. Sign in with your mobile number.",
+                    )
+                    return redirect("login")
+                if response.status_code == 409:
+                    messages.error(
+                        request,
+                        "An account with this mobile number already exists. Please sign in.",
+                    )
+                else:
+                    messages.error(request, api_detail(response))
+    else:
+        form = SignupForm()
+    return render(request, "scoreboard/signup.html", {"form": form})
 
 
 @require_POST

@@ -4,9 +4,9 @@
 
 {% block content %}
     <h1>AQM Tournament Scoreboard</h1>
-    <p>Organize tournaments and follow fixtures across AQM branches.</p>
+    <p>Follow football matches across the configured grounds.</p>
     <section aria-labelledby="live-scores-heading">
-        <h2 id="live-scores-heading">Live match scores</h2>
+        <h2 id="live-scores-heading">Football matches</h2>
         <p id="score-update-status" role="status" aria-live="polite">
             {% if scores_unavailable %}
                 Live scores are temporarily unavailable. Retrying automatically.
@@ -17,27 +17,32 @@
         <table>
             <thead>
                 <tr>
-                    <th scope="col">Home</th>
+                    <th scope="col">Match</th>
                     <th scope="col">Score</th>
-                    <th scope="col">Away</th>
+                    <th scope="col">Ground</th>
+                    <th scope="col">Scheduled</th>
                     <th scope="col">Status</th>
                 </tr>
             </thead>
             <tbody id="live-scores-body">
                 {% for match in matches %}
                     <tr data-match-id="{{ match.id }}">
-                        <td>{{ match.home_team_name }}</td>
+                        <td>{{ match.home_team_name }} vs {{ match.away_team_name }}</td>
                         <td aria-label="{{ match.home_team_name }} {{ match.home_score }}, {{ match.away_team_name }} {{ match.away_score }}">
                             {{ match.home_score }} - {{ match.away_score }}
                         </td>
-                        <td>{{ match.away_team_name }}</td>
+                        <td>{{ match.ground_name }}</td>
+                        <td>{{ match.scheduled_start_at }}</td>
                         <td>{{ match.status|upper }}</td>
                     </tr>
                 {% endfor %}
             </tbody>
         </table>
+        {% if match_error %}
+            <p role="alert">{{ match_error }}</p>
+        {% endif %}
         <p id="no-live-matches" {% if matches or scores_unavailable %}hidden{% endif %}>
-            No matches are available yet.
+            No football matches have been scheduled yet.
         </p>
     </section>
     {% if request.session.role == "administrator" %}
@@ -47,8 +52,6 @@
         <p><a href="{% url 'admin_match_list' %}">Manage fixtures</a></p>
     {% elif request.session.role == "referee" %}
         <p><a href="{% url 'referee_match_list' %}">Open your assigned fixtures</a></p>
-    {% else %}
-        <p>Multi-sport tournament listings will appear here as tournament support is implemented.</p>
     {% endif %}
     <script>
         const scoreBody = document.getElementById("live-scores-body");
@@ -70,13 +73,14 @@
             for (const match of matches) {
                 const row = document.createElement("tr");
                 row.dataset.matchId = String(match.id);
-                appendCell(row, match.home_team_name);
+                appendCell(row, `${match.home_team_name} vs ${match.away_team_name}`);
                 appendCell(
                     row,
                     `${match.home_score} - ${match.away_score}`,
                     `${match.home_team_name} ${match.home_score}, ${match.away_team_name} ${match.away_score}`
                 );
-                appendCell(row, match.away_team_name);
+                appendCell(row, match.ground_name);
+                appendCell(row, match.scheduled_start_at);
                 appendCell(row, String(match.status).toUpperCase());
                 rows.appendChild(row);
             }

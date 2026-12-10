@@ -17,6 +17,8 @@ class PublicAndLoginViewTests(SimpleTestCase):
             "home_score": 2,
             "away_team_name": "Lions",
             "away_score": 1,
+            "ground_name": "Main Ground",
+            "scheduled_start_at": "2026-12-10T10:00:00Z",
             "status": "live",
         }
         mock_get.return_value = Mock(status_code=200)
@@ -27,10 +29,13 @@ class PublicAndLoginViewTests(SimpleTestCase):
         self.assertEqual(response.status_code, 200)
         self.assertContains(response, "AQM Tournament Scoreboard")
         self.assertContains(response, "Tigers")
+        self.assertContains(response, "Tigers vs Lions")
         self.assertContains(response, "2 - 1")
         self.assertContains(response, "Lions")
+        self.assertContains(response, "Main Ground")
         self.assertContains(response, "LIVE")
         self.assertContains(response, "setInterval(refreshScores, 5000)")
+        self.assertContains(response, "Scheduled")
 
     @patch("scoreboard.views.requests.get")
     def test_home_reports_when_scores_are_unavailable(self, mock_get):
@@ -40,6 +45,7 @@ class PublicAndLoginViewTests(SimpleTestCase):
 
         self.assertEqual(response.status_code, 200)
         self.assertContains(response, "Live scores are temporarily unavailable.")
+        self.assertContains(response, "The score service is unavailable. Please try again.")
 
     @patch("scoreboard.views.requests.get")
     def test_public_score_refresh_returns_match_data(self, mock_get):
@@ -63,6 +69,15 @@ class PublicAndLoginViewTests(SimpleTestCase):
             response.json(),
             {"detail": "Live scores are temporarily unavailable."},
         )
+
+    @patch("scoreboard.views.requests.get")
+    def test_home_shows_empty_state_when_no_matches_exist(self, mock_get):
+        mock_get.return_value.status_code = 200
+        mock_get.return_value.json.return_value = []
+
+        response = self.client.get(reverse("home"))
+
+        self.assertContains(response, "No football matches have been scheduled yet.")
 
     def test_ui_health_check(self):
         response = self.client.get(reverse("health"))
@@ -137,6 +152,83 @@ class PublicAndLoginViewTests(SimpleTestCase):
         response = self.client.get(reverse("user_list"))
 
         self.assertRedirects(response, reverse("login"))
+
+
+class PublicSignupViewTests(SimpleTestCase):
+    def setUp(self):
+        self.client = Client(enforce_csrf_checks=True)
+
+    def test_login_page_welcomes_user_and_links_to_signup(self):
+        response = self.client.get(reverse("login"))
+
+        self.assertContains(response, "Welcome to AQM Scoreboard")
+        self.assertContains(response, "Don't have an account?")
+        self.assertContains(response, reverse("signup"))
+
+    @patch("scoreboard.views.requests.post")
+    def test_signup_creates_viewer_account_and_prompts_sign_in(self, mock_post):
+        mock_post.return_value = Mock(status_code=201)
+        signup_page = self.client.get(reverse("signup"))
+
+        response = self.client.post(
+            reverse("signup"),
+            {
+                "full_name": "Alex Example",
+                "mobile_number": "+91 (98765) 43210",
+                "password": "A-strong-password-123",
+                "password_confirm": "A-strong-password-123",
+            },
+            HTTP_X_CSRFTOKEN=signup_page.cookies["csrftoken"].value,
+            follow=True,
+        )
+
+        self.assertEqual(response.status_code, 200)
+        self.assertContains(response, "Your account is ready")
+        self.assertEqual(
+            mock_post.call_args.kwargs["json"],
+            {
+                "full_name": "Alex Example",
+                "mobile_number": "+919876543210",
+                "password": "A-strong-password-123",
+            },
+        )
+        self.assertNotIn("role", mock_post.call_args.kwargs["json"])
+
+    @patch("scoreboard.views.requests.post")
+    def test_signup_duplicate_mobile_displays_sign_in_guidance(self, mock_post):
+        mock_post.return_value = Mock(status_code=409)
+        signup_page = self.client.get(reverse("signup"))
+
+        response = self.client.post(
+            reverse("signup"),
+            {
+                "full_name": "Alex Example",
+                "mobile_number": "9876543210",
+                "password": "A-strong-password-123",
+                "password_confirm": "A-strong-password-123",
+            },
+            HTTP_X_CSRFTOKEN=signup_page.cookies["csrftoken"].value,
+        )
+
+        self.assertContains(response, "already exists. Please sign in.")
+
+    @patch("scoreboard.views.requests.post")
+    def test_signup_rejects_mismatched_passwords_without_api_call(self, mock_post):
+        signup_page = self.client.get(reverse("signup"))
+
+        response = self.client.post(
+            reverse("signup"),
+            {
+                "full_name": "Alex Example",
+                "mobile_number": "9876543210",
+                "password": "A-strong-password-123",
+                "password_confirm": "A-different-password-123",
+            },
+            HTTP_X_CSRFTOKEN=signup_page.cookies["csrftoken"].value,
+        )
+
+        self.assertContains(response, "The passwords do not match.")
+        mock_post.assert_not_called()
 
 
 class AccountManagementViewTests(SimpleTestCase):

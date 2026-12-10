@@ -34,7 +34,7 @@ When different sports and tournaments run concurrently across AQM's branches, or
 | Official | View assigned fixtures; update fixture status and sport-appropriate results; correct an entry with a reason. The existing referee role is the initial official role. |
 | Viewer | Browse tournament, competition, fixture, and branch views; filter activity; see live results, schedules, and final standings where supported. No account is required for public viewing in the MVP. |
 
-Access must be enforced by the server, not just by hiding interface controls. An official may update only fixtures assigned to them. Only administrators may create users or change roles.
+Access must be enforced by the server, not just by hiding interface controls. An official may update only fixtures assigned to them. Administrators manage privileged accounts and role changes; public sign-up may create viewer accounts only.
 
 ## 4. Core user journeys
 
@@ -99,8 +99,10 @@ Access must be enforced by the server, not just by hiding interface controls. An
 
 ### Accounts and security
 
-- Provide sign-in and sign-out for administrators and referees.
+- Welcome users at sign-in and provide sign-in/sign-out for administrators and referees; self-registered viewers sign in with their mobile number.
 - Administrators can create, deactivate, and assign roles to accounts.
+- Let new users create viewer accounts with their name, unique mobile number, and password. Public registration cannot grant administrator or referee access.
+- Clearly state that mobile numbers are not SMS-verified in the current release.
 - Store passwords using a secure, standard password-hashing mechanism; never store plaintext passwords.
 - Protect authenticated actions against common web risks, including cross-site request forgery and unauthorized access.
 - Public viewers can read public match information without gaining write access.
@@ -117,6 +119,7 @@ Access must be enforced by the server, not just by hiding interface controls. An
 - An assigned official can record a result in the fixture's sport format and see it reflected in the fixture and dashboard.
 - Administrators can run fixtures in parallel across all three AQM branches without confusing branch teams or tournament results.
 - Unauthorized users cannot change branch, tournament, fixture, or result data, including by calling application endpoints directly.
+- A new user can register a viewer account using a name, unique mobile number, and password; the account can sign in with that mobile number and cannot self-assign a privileged role.
 - Connected viewers receive live result/status changes within five seconds under normal operating conditions.
 - Every score correction can be traced to an account, timestamp, and reason.
 

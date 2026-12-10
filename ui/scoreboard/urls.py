@@ -8,6 +8,7 @@ urlpatterns = [
     path("public/matches/", views.public_match_scores, name="public_match_scores"),
     path("health/", views.health, name="health"),
     path("login/", views.login_view, name="login"),
+    path("signup/", views.signup_view, name="signup"),
     path("logout/", views.logout_view, name="logout"),
     path("admin/users/", views.user_list, name="user_list"),
     path("admin/users/create/", views.create_user, name="create_user"),

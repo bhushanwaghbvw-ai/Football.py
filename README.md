@@ -44,7 +44,7 @@ The root `render.yaml` defines free Render Docker Web Services for the FastAPI A
 6. Wait for the API health check at `/health/ready` and the UI health check at `/health/` to pass.
 7. Create the initial administrator from a trusted local machine after installing `requirements.txt`. Set temporary process environment values for `APP_ENV=production`, `DEBUG=false`, `DATABASE_URL` (Neon), the same `JWT_SECRET` as the API, `PYTHONPATH` to the repository's `api` directory, and `BOOTSTRAP_ADMIN_USERNAME` / `BOOTSTRAP_ADMIN_PASSWORD` (at least 12 characters). From the repository root, run `python -m app.bootstrap_admin`; then remove the temporary bootstrap credentials and database/secret variables. Never commit or share these values.
 
-Share the public UI URL with viewers. Administrators and referees sign in at `/login/`; the administrator creates individual accounts for referees.
+Share the public UI URL with viewers. New viewers can create an account at `/signup/` using a name, mobile number, and password, then sign in with that mobile number at `/login/`. Public sign-up creates viewer accounts only; administrators must create referee and administrator accounts. Mobile numbers are not SMS-verified in this release.
 
 This is a demo deployment, not a production recommendation: Render free services can sleep when idle and take about a minute to wake. Neon Free has usage and recovery limitations; retain independent backups before storing important tournament data. Check the current [Render free plan limitations](https://render.com/docs/free) and [Neon plans](https://neon.com/docs/introduction/plans) before deploying.
 

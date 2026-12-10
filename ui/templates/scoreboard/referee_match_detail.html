@@ -4,8 +4,9 @@
 
 {% block content %}
     <p><a href="{% url 'referee_match_list' %}">Back to my matches</a></p>
-    <h1>{{ match.home_team_name }} {{ match.home_score }} - {{ match.away_score }} {{ match.away_team_name }}</h1>
-    <p>{{ match.ground_name }} · {{ match.scheduled_start_at }} · Status: {{ match.status }}</p>
+    <h1>{{ match.home_team_name }} vs {{ match.away_team_name }} - {{ match.result_display }}</h1>
+    <p>{{ match.ground_name }} - {{ match.scheduled_start_at }} - Status: {{ match.status }}</p>
+    <p>{{ match.tournament_name|default:"Legacy fixture" }} - {{ match.sport|default:"football"|title }}</p>
 
     {% if status_form.fields.status.choices %}
         <section aria-labelledby="status-heading">
@@ -18,7 +19,7 @@
         </section>
     {% endif %}
 
-    {% if match.status == "live" %}
+    {% if match.status == "live" and match.sport == "football" or match.status == "live" and not match.sport %}
         <section aria-labelledby="goal-heading">
             <h2 id="goal-heading">Record a goal</h2>
             <form method="post" action="{% url 'referee_record_goal' match.id %}">
@@ -27,6 +28,17 @@
                 <button type="submit">Record goal</button>
             </form>
         </section>
+    {% elif match.status == "live" or match.status == "paused" or match.status == "completed" %}
+        {% if result_form %}
+        <section aria-labelledby="result-heading">
+            <h2 id="result-heading">Record {{ match.sport|title }} result</h2>
+            <form method="post" action="{% url 'referee_record_result' match.id %}">
+                {% csrf_token %}
+                {{ result_form.as_p }}
+                <button type="submit">{% if match.result %}Save correction{% else %}Record result{% endif %}</button>
+            </form>
+        </section>
+        {% endif %}
     {% endif %}
 
     <section aria-labelledby="events-heading">
@@ -34,11 +46,11 @@
         {% if events %}
             {% for event in events %}
                 <article>
-                    <h3>{% if event.event_type == "goal" %}Goal{% else %}{{ event.event_type }}{% endif %}{% if event.minute != None %} — {{ event.minute }}'{% endif %}</h3>
+                    <h3>{% if event.event_type == "goal" %}Goal{% else %}{{ event.event_type }}{% endif %}{% if event.minute != None %} - {{ event.minute }}'{% endif %}</h3>
                     <p>
-                        {% if event.team_name %}{{ event.team_name }} · {% endif %}
+                        {% if event.team_name %}{{ event.team_name }} - {% endif %}
                         Recorded by {{ event.actor_username }} at {{ event.created_at }}
-                        {% if not event.is_active %} · Removed{% endif %}
+                        {% if not event.is_active %} - Removed{% endif %}
                     </p>
                     {% if event.correction_reason %}<p>Correction reason: {{ event.correction_reason }}</p>{% endif %}
                     {% if event.is_active %}

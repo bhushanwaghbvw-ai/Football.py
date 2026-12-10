@@ -7,7 +7,20 @@ from sqlalchemy.orm import Session, selectinload
 from app.audit import record_audit
 from app.db import get_db
 from app.dependencies import get_current_user, require_administrator
-from app.models import Branch, Ground, Match, MatchStatus, MatchEvent, Role, Team, User
+from app.models import (
+    Branch,
+    Competition,
+    CompetitionTeam,
+    Ground,
+    Match,
+    MatchStatus,
+    MatchEvent,
+    Role,
+    Sport,
+    Team,
+    Tournament,
+    User,
+)
 from app.records import (
     CONFLICT_STATUSES,
     ensure_active_ground,
@@ -23,6 +36,7 @@ router = APIRouter(tags=["matches"])
 
 def _match_statement():
     return select(Match).options(
+        selectinload(Match.competition).selectinload(Competition.tournament),
         selectinload(Match.home_team),
         selectinload(Match.away_team),
         selectinload(Match.ground),
@@ -33,11 +47,23 @@ def _match_statement():
 
 
 def serialize_match(match: Match) -> MatchResponse:
+    football_match = match.competition is None or match.competition.sport == Sport.FOOTBALL
     active_goals = [
-        event for event in match.events if event.event_type == "goal" and event.is_active
+        event
+        for event in match.events
+        if football_match and event.event_type == "goal" and event.is_active
     ]
     return MatchResponse(
         id=match.id,
+        competition_id=match.competition_id,
+        tournament_id=match.competition.tournament_id if match.competition else None,
+        tournament_name=(
+            match.competition.tournament.name
+            if match.competition and match.competition.tournament
+            else None
+        ),
+        competition_name=match.competition.name if match.competition else None,
+        sport=match.competition.sport if match.competition else None,
         home_team_id=match.home_team_id,
         home_team_name=match.home_team.name,
         away_team_id=match.away_team_id,
@@ -53,6 +79,7 @@ def serialize_match(match: Match) -> MatchResponse:
         status=match.status,
         home_score=sum(1 for event in active_goals if event.team_id == match.home_team_id),
         away_score=sum(1 for event in active_goals if event.team_id == match.away_team_id),
+        result=match.result,
         created_at=match.created_at,
         updated_at=match.updated_at,
         events=[
@@ -115,6 +142,7 @@ def validate_match_references(
 
 def _audit_match_values(match: Match) -> dict[str, int | str]:
     return {
+        "competition_id": match.competition_id or 0,
         "home_team_id": match.home_team_id,
         "away_team_id": match.away_team_id,
         "ground_id": match.ground_id,
@@ -151,6 +179,23 @@ def create_match(
     )
     if ground is None or not ground.is_active:
         raise HTTPException(status_code=422, detail="Choose an active ground.")
+    competition = None
+    if payload.competition_id is not None:
+        competition = db.get(Competition, payload.competition_id)
+        if competition is None or not competition.is_active:
+            raise HTTPException(status_code=422, detail="Choose an active competition.")
+        enrolled_team_ids = set(
+            db.scalars(
+                select(CompetitionTeam.team_id).where(
+                    CompetitionTeam.competition_id == competition.id
+                )
+            ).all()
+        )
+        if not {payload.home_team_id, payload.away_team_id}.issubset(enrolled_team_ids):
+            raise HTTPException(
+                status_code=422,
+                detail="Both fixture teams must be registered in the competition.",
+            )
     validate_match_references(
         db,
         payload.home_team_id,
@@ -167,6 +212,7 @@ def create_match(
     validate_conflict_override(payload.override_conflict, payload.override_reason, conflicts)
 
     match = Match(
+        competition_id=competition.id if competition else None,
         home_team_id=payload.home_team_id,
         away_team_id=payload.away_team_id,
         ground_id=payload.ground_id,
@@ -247,6 +293,24 @@ def update_match(
         int(new_values["ground_id"]),
         int(new_values["referee_user_id"]),
     )
+    if "competition_id" in changes:
+        competition = db.get(Competition, int(changes["competition_id"]))
+        if competition is None or not competition.is_active:
+            raise HTTPException(status_code=422, detail="Choose an active competition.")
+        enrolled_team_ids = set(
+            db.scalars(
+                select(CompetitionTeam.team_id).where(
+                    CompetitionTeam.competition_id == competition.id
+                )
+            ).all()
+        )
+        if not {int(new_values["home_team_id"]), int(new_values["away_team_id"])}.issubset(
+            enrolled_team_ids
+        ):
+            raise HTTPException(
+                status_code=422,
+                detail="Both fixture teams must be registered in the competition.",
+            )
     start_at = changes.get("scheduled_start_at", match.scheduled_start_at)
     duration = changes.get("scheduled_duration_minutes", match.scheduled_duration_minutes)
     conflicts = find_ground_conflicts(
@@ -284,6 +348,10 @@ def update_match(
 @router.get("/api/matches", response_model=list[MatchResponse])
 def public_match_list(
     ground_id: int | None = Query(default=None, gt=0),
+    branch_id: int | None = Query(default=None, gt=0),
+    tournament_id: int | None = Query(default=None, gt=0),
+    competition_id: int | None = Query(default=None, gt=0),
+    sport: Sport | None = None,
     match_status: MatchStatus | None = Query(default=None, alias="status"),
     team: str | None = Query(default=None, min_length=1, max_length=100),
     db: Session = Depends(get_db),
@@ -291,6 +359,16 @@ def public_match_list(
     statement = _match_statement()
     if ground_id is not None:
         statement = statement.where(Match.ground_id == ground_id)
+    if branch_id is not None:
+        statement = statement.where(Match.ground.has(Ground.branch_id == branch_id))
+    if tournament_id is not None:
+        statement = statement.where(
+            Match.competition.has(Competition.tournament_id == tournament_id)
+        )
+    if competition_id is not None:
+        statement = statement.where(Match.competition_id == competition_id)
+    if sport is not None:
+        statement = statement.where(Match.competition.has(Competition.sport == sport))
     if match_status is not None:
         statement = statement.where(Match.status == match_status)
     if team:
@@ -303,6 +381,34 @@ def public_match_list(
         )
     matches = db.scalars(statement.order_by(Match.scheduled_start_at, Match.id)).unique().all()
     return [serialize_match(match) for match in matches]
+
+
+@router.get("/api/dashboard/options")
+def public_dashboard_options(db: Session = Depends(get_db)) -> dict:
+    branches = db.scalars(
+        select(Branch).where(Branch.is_active.is_(True)).order_by(Branch.name, Branch.id)
+    ).all()
+    grounds = db.scalars(
+        select(Ground)
+        .join(Branch, Ground.branch_id == Branch.id)
+        .where(Ground.is_active.is_(True), Branch.is_active.is_(True))
+        .order_by(Ground.name, Ground.id)
+    ).all()
+    tournaments = db.scalars(
+        select(Tournament)
+        .where(Tournament.is_active.is_(True))
+        .order_by(Tournament.name, Tournament.id)
+    ).all()
+    return {
+        "branches": [{"id": item.id, "name": item.name} for item in branches],
+        "grounds": [
+            {"id": item.id, "name": item.name, "branch_id": item.branch_id}
+            for item in grounds
+        ],
+        "tournaments": [{"id": item.id, "name": item.name} for item in tournaments],
+        "sports": [item.value for item in Sport],
+        "statuses": [item.value for item in MatchStatus],
+    }
 
 
 @router.get("/api/admin/matches/{match_id}", response_model=MatchResponse)

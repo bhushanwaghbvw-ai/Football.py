@@ -9,6 +9,19 @@ class PublicAndLoginViewTests(SimpleTestCase):
     def setUp(self):
         self.client = Client(enforce_csrf_checks=True)
 
+    def mock_dashboard_get(self, mock_get, matches):
+        score_response = Mock(status_code=200)
+        score_response.json.return_value = matches
+        options_response = Mock(status_code=200)
+        options_response.json.return_value = {
+            "branches": [],
+            "grounds": [],
+            "tournaments": [],
+            "sports": ["football", "tennis", "chess", "cricket"],
+            "statuses": ["scheduled", "live", "paused", "completed", "cancelled"],
+        }
+        mock_get.side_effect = [score_response, options_response]
+
     @patch("scoreboard.views.requests.get")
     def test_home_is_public_and_shows_current_match_scores(self, mock_get):
         match = {
@@ -21,8 +34,7 @@ class PublicAndLoginViewTests(SimpleTestCase):
             "scheduled_start_at": "2026-12-10T10:00:00Z",
             "status": "live",
         }
-        mock_get.return_value = Mock(status_code=200)
-        mock_get.return_value.json.return_value = [match]
+        self.mock_dashboard_get(mock_get, [match])
 
         response = self.client.get(reverse("home"))
 
@@ -36,6 +48,8 @@ class PublicAndLoginViewTests(SimpleTestCase):
         self.assertContains(response, "LIVE")
         self.assertContains(response, "setInterval(refreshScores, 5000)")
         self.assertContains(response, "Scheduled")
+        self.assertContains(response, "Tournament")
+        self.assertContains(response, "All sports")
 
     @patch("scoreboard.views.requests.get")
     def test_home_reports_when_scores_are_unavailable(self, mock_get):
@@ -56,7 +70,10 @@ class PublicAndLoginViewTests(SimpleTestCase):
         response = self.client.get(reverse("public_match_scores"))
 
         self.assertEqual(response.status_code, 200)
-        self.assertEqual(response.json(), {"matches": [match]})
+        self.assertEqual(
+            response.json(),
+            {"matches": [{**match, "result_display": "1 - 0"}]},
+        )
 
     @patch("scoreboard.views.requests.get")
     def test_public_score_refresh_reports_api_failure(self, mock_get):
@@ -67,17 +84,100 @@ class PublicAndLoginViewTests(SimpleTestCase):
         self.assertEqual(response.status_code, 503)
         self.assertEqual(
             response.json(),
-            {"detail": "Live scores are temporarily unavailable."},
+            {"detail": "The score service is unavailable. Please try again."},
         )
 
     @patch("scoreboard.views.requests.get")
     def test_home_shows_empty_state_when_no_matches_exist(self, mock_get):
-        mock_get.return_value.status_code = 200
-        mock_get.return_value.json.return_value = []
+        self.mock_dashboard_get(mock_get, [])
 
         response = self.client.get(reverse("home"))
 
-        self.assertContains(response, "No football matches have been scheduled yet.")
+        self.assertContains(response, "No fixtures match these filters.")
+
+    @patch("scoreboard.views.requests.get")
+    def test_dashboard_applies_combined_filters_to_api(self, mock_get):
+        self.mock_dashboard_get(mock_get, [])
+        response = self.client.get(
+            reverse("home"),
+            {
+                "tournament_id": "4",
+                "sport": "chess",
+                "branch_id": "2",
+                "ground_id": "6",
+                "status": "live",
+                "team": "Falcons",
+            },
+        )
+
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(
+            mock_get.call_args_list[0].kwargs["params"],
+            {
+                "tournament_id": "4",
+                "sport": "chess",
+                "branch_id": "2",
+                "ground_id": "6",
+                "status": "live",
+                "team": "Falcons",
+            },
+        )
+        self.assertContains(response, "value=\"Falcons\"")
+
+    @patch("scoreboard.views.requests.get")
+    def test_fixture_detail_formats_sport_result_and_history(self, mock_get):
+        fixture = {
+            "id": 7,
+            "home_team_id": 11,
+            "home_team_name": "Tigers",
+            "away_team_id": 12,
+            "away_team_name": "Lions",
+            "ground_name": "Main Ground",
+            "branch_name": "North",
+            "tournament_name": "AQM Cup",
+            "sport": "cricket",
+            "scheduled_start_at": "2026-12-10T10:00:00Z",
+            "status": "completed",
+            "result": {
+                "sport": "cricket",
+                "innings": [
+                    {"team_id": 11, "runs": 150, "wickets": 7, "overs": 20, "balls": 0},
+                    {"team_id": 12, "runs": 151, "wickets": 5, "overs": 19, "balls": 3},
+                ],
+                "outcome": "away_win",
+            },
+            "events": [],
+        }
+        mock_get.return_value = Mock(status_code=200)
+        mock_get.return_value.json.return_value = fixture
+
+        response = self.client.get(reverse("fixture_detail", args=[7]))
+
+        self.assertEqual(response.status_code, 200)
+        self.assertContains(response, "Tigers: 150/7 (20.0 ov)")
+        self.assertContains(response, "Lions: 151/5 (19.3 ov)")
+        self.assertContains(response, "AQM Cup")
+
+    @patch("scoreboard.views.requests.get")
+    def test_public_fixture_data_returns_current_result(self, mock_get):
+        fixture = {
+            "id": 7,
+            "home_team_id": 11,
+            "home_team_name": "Tigers",
+            "away_team_id": 12,
+            "away_team_name": "Lions",
+            "home_score": 0,
+            "away_score": 0,
+            "sport": "chess",
+            "result": {"sport": "chess", "outcome": "home_win"},
+        }
+        mock_get.return_value = Mock(status_code=200)
+        mock_get.return_value.json.return_value = fixture
+
+        response = self.client.get(reverse("public_fixture_data", args=[7]))
+
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(response.json()["fixture"]["result_display"], "Tigers won")
 
     def test_ui_health_check(self):
         response = self.client.get(reverse("health"))
@@ -418,6 +518,7 @@ class SprintThreeAdminWorkflowTests(SimpleTestCase):
             Mock(status_code=200),
             Mock(status_code=200),
             Mock(status_code=200),
+            Mock(status_code=200),
         ]
         responses[0].json.return_value = [
             {"id": 1, "name": "Falcons"},
@@ -425,6 +526,15 @@ class SprintThreeAdminWorkflowTests(SimpleTestCase):
         ]
         responses[1].json.return_value = [{"id": 1, "name": "North Ground"}]
         responses[2].json.return_value = [{"id": 2, "username": "ref1"}]
+        responses[3].json.return_value = [
+            {
+                "id": 8,
+                "name": "Chess",
+                "sport": "chess",
+                "tournament_id": 3,
+                "tournament_name": "AQM Cup",
+            }
+        ]
         account_list = Mock(status_code=200)
         account_list.json.return_value = []
         mock_get.side_effect = [*responses, account_list]
@@ -438,6 +548,7 @@ class SprintThreeAdminWorkflowTests(SimpleTestCase):
                 "away_team_id": "2",
                 "ground_id": "1",
                 "referee_user_id": "2",
+                "competition_id": "8",
                 "scheduled_start_at": "2026-12-06T09:00",
                 "scheduled_duration_minutes": "120",
             },
@@ -449,6 +560,7 @@ class SprintThreeAdminWorkflowTests(SimpleTestCase):
         sent = mock_post.call_args.kwargs["json"]
         self.assertEqual(sent["home_team_id"], 1)
         self.assertEqual(sent["away_team_id"], 2)
+        self.assertEqual(sent["competition_id"], 8)
         self.assertIn("T09:00:00", sent["scheduled_start_at"])
 
     @patch("scoreboard.views.requests.get")
@@ -463,7 +575,22 @@ class SprintThreeAdminWorkflowTests(SimpleTestCase):
         grounds_response.json.return_value = [{"id": 1, "name": "North Ground"}]
         referees_response = Mock(status_code=200)
         referees_response.json.return_value = [{"id": 2, "username": "ref1"}]
-        mock_get.side_effect = [teams_response, grounds_response, referees_response]
+        competitions_response = Mock(status_code=200)
+        competitions_response.json.return_value = [
+            {
+                "id": 8,
+                "name": "Football",
+                "sport": "football",
+                "tournament_id": 3,
+                "tournament_name": "AQM Cup",
+            }
+        ]
+        mock_get.side_effect = [
+            teams_response,
+            grounds_response,
+            referees_response,
+            competitions_response,
+        ]
         mock_post.return_value = Mock(status_code=409)
         mock_post.return_value.json.return_value = {
             "detail": "This ground has an overlapping scheduled or active match."
@@ -477,6 +604,7 @@ class SprintThreeAdminWorkflowTests(SimpleTestCase):
                 "away_team_id": "2",
                 "ground_id": "1",
                 "referee_user_id": "2",
+                "competition_id": "8",
                 "scheduled_start_at": "2026-12-06T09:00",
                 "scheduled_duration_minutes": "120",
             },
@@ -546,7 +674,7 @@ class SprintFourRefereeWorkflowTests(SimpleTestCase):
         )
 
         self.assertEqual(response.status_code, 200)
-        self.assertContains(response, "Falcons 1 - 0 Tigers")
+        self.assertContains(response, "Falcons vs Tigers - 1 - 0")
         self.assertContains(response, "Record a goal")
         self.assertContains(response, "Recorded by referee1")
         self.assertEqual(
@@ -626,6 +754,46 @@ class SprintFourRefereeWorkflowTests(SimpleTestCase):
             },
         )
 
+    @patch("scoreboard.views.requests.get")
+    @patch("scoreboard.views.requests.put")
+    def test_referee_records_chess_result_through_api(self, mock_put, mock_get):
+        fixture = self.match_data()
+        fixture["sport"] = "chess"
+        fixture["result"] = None
+        mock_get.return_value = Mock(status_code=200)
+        mock_get.return_value.json.return_value = fixture
+        mock_put.return_value = Mock(status_code=200)
+
+        response = self.client.post(
+            reverse("referee_record_result", args=[5]),
+            {"outcome": "draw"},
+            HTTP_X_CSRFTOKEN=self.csrf,
+            HTTP_HOST="localhost",
+        )
+
+        self.assertEqual(response.status_code, 302)
+        self.assertEqual(
+            mock_put.call_args.kwargs["json"],
+            {"result": {"sport": "chess", "outcome": "draw"}},
+        )
+
+    @patch("scoreboard.views.requests.get")
+    def test_referee_match_detail_shows_chess_result_form(self, mock_get):
+        fixture = self.match_data()
+        fixture["sport"] = "chess"
+        fixture["result"] = None
+        mock_get.return_value = Mock(status_code=200)
+        mock_get.return_value.json.return_value = fixture
+
+        response = self.client.get(
+            reverse("referee_match_detail", args=[5]),
+            HTTP_HOST="localhost",
+        )
+
+        self.assertEqual(response.status_code, 200)
+        self.assertContains(response, "Record Chess result")
+        self.assertContains(response, "Draw")
+
     def test_referee_mutations_require_csrf(self):
         response = self.client.post(
             reverse("referee_update_status", args=[5]),
@@ -650,6 +818,33 @@ class SprintFourAdministratorCorrectionTests(SimpleTestCase):
         self.client.cookies["sessionid"] = session.session_key
 
     @patch("scoreboard.views.requests.get")
+    @patch("scoreboard.views.requests.post")
+    def test_administrator_creates_tournament_from_management_page(self, mock_post, mock_get):
+        responses = [Mock(status_code=200), Mock(status_code=200), Mock(status_code=200)]
+        responses[0].json.return_value = []
+        responses[1].json.return_value = []
+        responses[2].json.return_value = []
+        mock_get.side_effect = responses
+        mock_post.return_value = Mock(status_code=201)
+
+        response = self.client.post(
+            reverse("tournament_management"),
+            {"action": "create_tournament", "name": "AQM Cup", "description": "Annual"},
+            HTTP_X_CSRFTOKEN=self.csrf,
+            HTTP_HOST="localhost",
+        )
+
+        self.assertEqual(response.status_code, 302)
+        self.assertEqual(
+            mock_post.call_args.args[0],
+            "http://127.0.0.1:8001/api/admin/tournaments",
+        )
+        self.assertEqual(
+            mock_post.call_args.kwargs["json"],
+            {"name": "AQM Cup", "description": "Annual"},
+        )
+
+    @patch("scoreboard.views.requests.get")
     def test_administrator_match_operations_page_shows_event_controls(self, mock_get):
         response_data = SprintFourRefereeWorkflowTests.match_data()
         mock_get.return_value = Mock(status_code=200)
@@ -661,9 +856,35 @@ class SprintFourAdministratorCorrectionTests(SimpleTestCase):
         )
 
         self.assertEqual(response.status_code, 200)
-        self.assertContains(response, "Falcons 1 - 0 Tigers")
+        self.assertContains(response, "Falcons vs Tigers - 1 - 0")
         self.assertContains(response, "Remove event")
         self.assertContains(response, "Save correction")
+
+    @patch("scoreboard.views.requests.get")
+    @patch("scoreboard.views.requests.put")
+    def test_administrator_can_correct_a_chess_result(self, mock_put, mock_get):
+        fixture = SprintFourRefereeWorkflowTests.match_data()
+        fixture["sport"] = "chess"
+        fixture["result"] = {"sport": "chess", "outcome": "home_win"}
+        mock_get.return_value = Mock(status_code=200)
+        mock_get.return_value.json.return_value = fixture
+        mock_put.return_value = Mock(status_code=200)
+
+        response = self.client.post(
+            reverse("admin_record_result", args=[5]),
+            {"outcome": "draw", "reason": "Referee corrected the result."},
+            HTTP_X_CSRFTOKEN=self.csrf,
+            HTTP_HOST="localhost",
+        )
+
+        self.assertEqual(response.status_code, 302)
+        self.assertEqual(
+            mock_put.call_args.kwargs["json"],
+            {
+                "result": {"sport": "chess", "outcome": "draw"},
+                "reason": "Referee corrected the result.",
+            },
+        )
 
     @patch("scoreboard.views.requests.get")
     def test_administrator_audit_page_shows_actor_and_reason(self, mock_get):

@@ -6,6 +6,8 @@ from scoreboard import views
 urlpatterns = [
     path("", views.home, name="home"),
     path("public/matches/", views.public_match_scores, name="public_match_scores"),
+    path("public/fixtures/<int:match_id>/", views.public_fixture_data, name="public_fixture_data"),
+    path("fixtures/<int:match_id>/", views.fixture_detail, name="fixture_detail"),
     path("health/", views.health, name="health"),
     path("login/", views.login_view, name="login"),
     path("signup/", views.signup_view, name="signup"),
@@ -23,6 +25,7 @@ urlpatterns = [
     path("admin/teams/create/", views.create_team, name="create_team"),
     path("admin/teams/<int:team_id>/update/", views.update_team, name="update_team"),
     path("admin/matches/", views.admin_match_list, name="admin_match_list"),
+    path("admin/tournaments/", views.tournament_management, name="tournament_management"),
     path("admin/matches/create/", views.create_match, name="create_match"),
     path("admin/matches/<int:match_id>/edit/", views.edit_match, name="edit_match"),
     path("admin/matches/<int:match_id>/history/", views.admin_match_history, name="admin_match_history"),
@@ -30,6 +33,11 @@ urlpatterns = [
         "admin/matches/<int:match_id>/operations/",
         views.admin_match_operations,
         name="admin_match_operations",
+    ),
+    path(
+        "admin/matches/<int:match_id>/result/",
+        views.admin_record_result,
+        name="admin_record_result",
     ),
     path(
         "admin/matches/<int:match_id>/events/<int:event_id>/correct/",
@@ -47,6 +55,11 @@ urlpatterns = [
         "referee/matches/<int:match_id>/goals/",
         views.referee_record_goal,
         name="referee_record_goal",
+    ),
+    path(
+        "referee/matches/<int:match_id>/result/",
+        views.referee_record_result,
+        name="referee_record_result",
     ),
     path(
         "referee/matches/<int:match_id>/events/<int:event_id>/correct/",

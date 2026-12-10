@@ -5,7 +5,7 @@ from sqlalchemy.orm import Session, selectinload
 from app.audit import record_audit
 from app.db import get_db
 from app.dependencies import get_current_user, require_administrator
-from app.models import AuditRecord, Match, MatchEvent, MatchStatus, Role, Team, User
+from app.models import AuditRecord, Match, MatchEvent, MatchStatus, Role, Sport, Team, User
 from app.records import require_match_operator
 from app.routes.matches import serialize_match
 from app.schemas import (
@@ -13,6 +13,7 @@ from app.schemas import (
     EventCorrection,
     GoalCreate,
     MatchResponse,
+    MatchResultUpdate,
     MatchStatusUpdate,
 )
 
@@ -134,6 +135,11 @@ def record_goal(
 ) -> MatchResponse:
     match = _load_match(db, match_id)
     require_match_operator(actor, match)
+    if match.competition is not None and match.competition.sport != Sport.FOOTBALL:
+        raise HTTPException(
+            status_code=422,
+            detail="Goal events are supported only for football competitions.",
+        )
     if match.status != MatchStatus.LIVE:
         raise HTTPException(status_code=409, detail="Goals can only be recorded during a live match.")
     if payload.team_id not in {match.home_team_id, match.away_team_id}:
@@ -165,6 +171,74 @@ def record_goal(
     return serialize_match(_load_match(db, match.id))
 
 
+@router.put("/api/matches/{match_id}/result", response_model=MatchResponse)
+def record_sport_result(
+    match_id: int,
+    payload: MatchResultUpdate,
+    actor: User = Depends(get_current_user),
+    db: Session = Depends(get_db),
+) -> MatchResponse:
+    match = _load_match(db, match_id)
+    require_match_operator(actor, match)
+    if match.status not in {MatchStatus.LIVE, MatchStatus.PAUSED} and not (
+        match.status == MatchStatus.COMPLETED and match.result is not None
+    ):
+        raise HTTPException(
+            status_code=409,
+            detail=(
+                "A result can be recorded only during a live or paused fixture. "
+                "Completed fixtures accept reasoned corrections only."
+            ),
+        )
+    if match.competition is None:
+        raise HTTPException(
+            status_code=409,
+            detail="Assign this legacy fixture to a sport competition before recording a result.",
+        )
+    if match.competition.sport == Sport.FOOTBALL:
+        raise HTTPException(
+            status_code=422,
+            detail="Football scores are derived from goal events.",
+        )
+    if match.result is not None and not payload.reason:
+        raise HTTPException(
+            status_code=422,
+            detail="A reason is required when correcting a recorded result.",
+        )
+
+    result = payload.result
+    result_sport = Sport(result.sport)
+    if result_sport != match.competition.sport:
+        raise HTTPException(
+            status_code=422,
+            detail=f"This competition requires a {match.competition.sport.value} result.",
+        )
+    if result_sport == Sport.CRICKET:
+        participant_ids = {match.home_team_id, match.away_team_id}
+        innings_team_ids = {innings.team_id for innings in result.innings}
+        if innings_team_ids != participant_ids:
+            raise HTTPException(
+                status_code=422,
+                detail="Cricket innings must belong to both participating teams only.",
+            )
+
+    before = match.result
+    after = result.model_dump()
+    match.result = after
+    record_audit(
+        db,
+        actor,
+        "match",
+        match.id,
+        "sport_result_recorded" if before is None else "sport_result_updated",
+        before_values={"result": before},
+        after_values={"result": after},
+        reason=payload.reason,
+    )
+    db.commit()
+    return serialize_match(_load_match(db, match.id))
+
+
 @router.post(
     "/api/matches/{match_id}/events/{event_id}/correction",
     response_model=MatchResponse,
@@ -181,6 +255,15 @@ def correct_or_remove_event(
     event = db.get(MatchEvent, event_id)
     if event is None or event.match_id != match.id:
         raise HTTPException(status_code=404, detail="Match event not found.")
+    if (
+        match.competition is not None
+        and match.competition.sport != Sport.FOOTBALL
+        and event.event_type == "goal"
+    ):
+        raise HTTPException(
+            status_code=422,
+            detail="Football goal events cannot be changed in another sport.",
+        )
     if not event.is_active:
         raise HTTPException(status_code=409, detail="This event has already been removed.")
 

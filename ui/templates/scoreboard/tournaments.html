@@ -1,0 +1,56 @@
+{% extends "scoreboard/base.html" %}
+
+{% block title %}Tournaments - AQM Tournament Scoreboard{% endblock %}
+
+{% block content %}
+    <h1>Tournaments and competitions</h1>
+    <section aria-labelledby="create-tournament-heading">
+        <h2 id="create-tournament-heading">Create tournament</h2>
+        <form method="post">
+            {% csrf_token %}
+            <input type="hidden" name="action" value="create_tournament">
+            {{ tournament_form.as_p }}
+            <button type="submit">Create tournament</button>
+        </form>
+    </section>
+    <section aria-labelledby="create-competition-heading">
+        <h2 id="create-competition-heading">Add sport competition</h2>
+        <form method="post">
+            {% csrf_token %}
+            <input type="hidden" name="action" value="create_competition">
+            {{ competition_form.as_p }}
+            <button type="submit">Create competition</button>
+        </form>
+    </section>
+    <section aria-labelledby="add-team-heading">
+        <h2 id="add-team-heading">Register branch teams</h2>
+        <form method="post">
+            {% csrf_token %}
+            <input type="hidden" name="action" value="add_team">
+            {{ team_form.as_p }}
+            <button type="submit">Add team to competition</button>
+        </form>
+    </section>
+    <section aria-labelledby="tournaments-heading">
+        <h2 id="tournaments-heading">Current tournaments</h2>
+        {% if tournaments %}
+            <ul>
+                {% for tournament in tournaments %}
+                    <li>
+                        <strong>{{ tournament.name }}</strong>
+                        {% if tournament.description %} - {{ tournament.description }}{% endif %}
+                        <ul>
+                            {% for competition in competitions %}
+                                {% if competition.tournament_id == tournament.id %}
+                                    <li>{{ competition.name }} ({{ competition.sport }})</li>
+                                {% endif %}
+                            {% endfor %}
+                        </ul>
+                    </li>
+                {% endfor %}
+            </ul>
+        {% else %}
+            <p>No tournaments have been created.</p>
+        {% endif %}
+    </section>
+{% endblock %}

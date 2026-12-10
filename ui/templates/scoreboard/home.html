@@ -4,49 +4,106 @@
 
 {% block content %}
     <h1>AQM Tournament Scoreboard</h1>
-    <p>Follow football matches across the configured grounds.</p>
+    <p>Follow fixtures, schedules, and results across AQM branches and sports.</p>
+    <form method="get" action="{% url 'home' %}" aria-label="Filter fixtures">
+        <label for="tournament-filter">Tournament</label>
+        <select id="tournament-filter" name="tournament_id">
+            <option value="">All tournaments</option>
+            {% for tournament in options.tournaments %}
+                <option value="{{ tournament.id }}" {% if filters.tournament_id == tournament.id|stringformat:"s" %}selected{% endif %}>{{ tournament.name }}</option>
+            {% endfor %}
+        </select>
+
+        <label for="sport-filter">Sport</label>
+        <select id="sport-filter" name="sport">
+            <option value="">All sports</option>
+            {% for sport in options.sports %}
+                <option value="{{ sport }}" {% if filters.sport == sport %}selected{% endif %}>{{ sport|title }}</option>
+            {% endfor %}
+        </select>
+
+        <label for="branch-filter">Branch</label>
+        <select id="branch-filter" name="branch_id">
+            <option value="">All branches</option>
+            {% for branch in options.branches %}
+                <option value="{{ branch.id }}" {% if filters.branch_id == branch.id|stringformat:"s" %}selected{% endif %}>{{ branch.name }}</option>
+            {% endfor %}
+        </select>
+
+        <label for="ground-filter">Ground</label>
+        <select id="ground-filter" name="ground_id">
+            <option value="">All grounds</option>
+            {% for ground in options.grounds %}
+                <option value="{{ ground.id }}" {% if filters.ground_id == ground.id|stringformat:"s" %}selected{% endif %}>{{ ground.name }}</option>
+            {% endfor %}
+        </select>
+
+        <label for="status-filter">Status</label>
+        <select id="status-filter" name="status">
+            <option value="">All statuses</option>
+            {% for status in options.statuses %}
+                <option value="{{ status }}" {% if filters.status == status %}selected{% endif %}>{{ status|title }}</option>
+            {% endfor %}
+        </select>
+
+        <label for="team-filter">Team</label>
+        <input id="team-filter" name="team" value="{{ filters.team|default:'' }}" maxlength="100">
+        <button type="submit">Apply filters</button>
+        <a href="{% url 'home' %}">Clear filters</a>
+    </form>
+
+    {% if filters_error %}
+        <p role="alert">{{ filters_error }}</p>
+    {% endif %}
     <section aria-labelledby="live-scores-heading">
-        <h2 id="live-scores-heading">Football matches</h2>
+        <h2 id="live-scores-heading">Fixtures</h2>
         <p id="score-update-status" role="status" aria-live="polite">
             {% if scores_unavailable %}
                 Live scores are temporarily unavailable. Retrying automatically.
             {% else %}
-                Scores update automatically every 5 seconds.
+                Fixtures update automatically every 5 seconds.
             {% endif %}
         </p>
-        <table>
-            <thead>
-                <tr>
-                    <th scope="col">Match</th>
-                    <th scope="col">Score</th>
-                    <th scope="col">Ground</th>
-                    <th scope="col">Scheduled</th>
-                    <th scope="col">Status</th>
-                </tr>
-            </thead>
-            <tbody id="live-scores-body">
-                {% for match in matches %}
-                    <tr data-match-id="{{ match.id }}">
-                        <td>{{ match.home_team_name }} vs {{ match.away_team_name }}</td>
-                        <td aria-label="{{ match.home_team_name }} {{ match.home_score }}, {{ match.away_team_name }} {{ match.away_score }}">
-                            {{ match.home_score }} - {{ match.away_score }}
-                        </td>
-                        <td>{{ match.ground_name }}</td>
-                        <td>{{ match.scheduled_start_at }}</td>
-                        <td>{{ match.status|upper }}</td>
-                    </tr>
-                {% endfor %}
-            </tbody>
-        </table>
         {% if match_error %}
             <p role="alert">{{ match_error }}</p>
         {% endif %}
+        <div class="table-scroll">
+            <table>
+                <thead>
+                    <tr>
+                        <th scope="col">Tournament</th>
+                        <th scope="col">Sport</th>
+                        <th scope="col">Branch</th>
+                        <th scope="col">Ground</th>
+                        <th scope="col">Fixture</th>
+                        <th scope="col">Result</th>
+                        <th scope="col">Scheduled</th>
+                        <th scope="col">Status</th>
+                    </tr>
+                </thead>
+                <tbody id="live-scores-body">
+                    {% for match in matches %}
+                        <tr data-match-id="{{ match.id }}">
+                            <td>{{ match.tournament_name|default:"Legacy fixture" }}</td>
+                            <td>{{ match.sport|default:"football"|title }}</td>
+                            <td>{{ match.branch_name|default:"Unassigned" }}</td>
+                            <td>{{ match.ground_name }}</td>
+                            <td><a href="{% url 'fixture_detail' match.id %}">{{ match.home_team_name }} vs {{ match.away_team_name }}</a></td>
+                            <td>{{ match.result_display }}</td>
+                            <td>{{ match.scheduled_start_at }}</td>
+                            <td>{{ match.status|upper }}</td>
+                        </tr>
+                    {% endfor %}
+                </tbody>
+            </table>
+        </div>
         <p id="no-live-matches" {% if matches or scores_unavailable %}hidden{% endif %}>
-            No football matches have been scheduled yet.
+            No fixtures match these filters.
         </p>
     </section>
     {% if request.session.role == "administrator" %}
         <p><a href="{% url 'user_list' %}">Manage accounts</a></p>
+        <p><a href="{% url 'branch_management' %}">Manage branches</a></p>
         <p><a href="{% url 'ground_management' %}">Manage grounds</a></p>
         <p><a href="{% url 'team_management' %}">Manage teams</a></p>
         <p><a href="{% url 'admin_match_list' %}">Manage fixtures</a></p>
@@ -57,15 +114,44 @@
         const scoreBody = document.getElementById("live-scores-body");
         const scoreStatus = document.getElementById("score-update-status");
         const noMatchesMessage = document.getElementById("no-live-matches");
-        const scoresUrl = "{% url 'public_match_scores' %}";
+        const scoresUrl = "{% url 'public_match_scores' %}" + window.location.search;
+        const fixtureUrlPrefix = "{% url 'fixture_detail' 0 %}".replace(/0\/?$/, "");
 
-        function appendCell(row, text, ariaLabel) {
+        function appendCell(row, text) {
             const cell = document.createElement("td");
-            cell.textContent = String(text);
-            if (ariaLabel) {
-                cell.setAttribute("aria-label", ariaLabel);
-            }
+            cell.textContent = String(text ?? "");
             row.appendChild(cell);
+            return cell;
+        }
+
+        function formatResult(match) {
+            if (match.sport === "tennis" && match.result) {
+                return (match.result.sets || []).map((set) =>
+                    `${set.home_games}-${set.away_games}` +
+                    (set.home_tiebreak_points === null ? "" :
+                        ` (${set.home_tiebreak_points}-${set.away_tiebreak_points})`)
+                ).join(", ");
+            }
+            if (match.sport === "chess" && match.result) {
+                if (match.result.outcome === "draw") return "Draw";
+                return match.result.outcome === "home_win" ?
+                    `${match.home_team_name} won` : `${match.away_team_name} won`;
+            }
+            if (match.sport === "cricket" && match.result) {
+                const innings = (match.result.innings || []).map((innings) => {
+                    const team = innings.team_id === match.home_team_id ?
+                        match.home_team_name : match.away_team_name;
+                    return `${team}: ${innings.runs}/${innings.wickets} (${innings.overs}.${innings.balls} ov)`;
+                }).join("; ");
+                const outcome = {
+                    home_win: `${match.home_team_name} won`,
+                    away_win: `${match.away_team_name} won`,
+                    draw: "Draw",
+                    no_result: "No result"
+                }[match.result.outcome] || "Outcome pending";
+                return `${innings} - ${outcome}`;
+            }
+            return `${match.home_score ?? 0} - ${match.away_score ?? 0}`;
         }
 
         function renderScores(matches) {
@@ -73,13 +159,16 @@
             for (const match of matches) {
                 const row = document.createElement("tr");
                 row.dataset.matchId = String(match.id);
-                appendCell(row, `${match.home_team_name} vs ${match.away_team_name}`);
-                appendCell(
-                    row,
-                    `${match.home_score} - ${match.away_score}`,
-                    `${match.home_team_name} ${match.home_score}, ${match.away_team_name} ${match.away_score}`
-                );
+                appendCell(row, match.tournament_name || "Legacy fixture");
+                appendCell(row, match.sport || "football");
+                appendCell(row, match.branch_name || "Unassigned");
                 appendCell(row, match.ground_name);
+                const fixtureCell = appendCell(row, "");
+                const link = document.createElement("a");
+                link.href = fixtureUrlPrefix + encodeURIComponent(match.id) + "/";
+                link.textContent = `${match.home_team_name} vs ${match.away_team_name}`;
+                fixtureCell.appendChild(link);
+                appendCell(row, formatResult(match));
                 appendCell(row, match.scheduled_start_at);
                 appendCell(row, String(match.status).toUpperCase());
                 rows.appendChild(row);
@@ -89,24 +178,22 @@
         }
 
         async function refreshScores() {
-            let response;
             try {
-                response = await fetch(scoresUrl, { cache: "no-store" });
+                const response = await fetch(scoresUrl, { cache: "no-store" });
+                if (!response.ok) {
+                    scoreStatus.textContent = "Live updates are unavailable. Retrying automatically.";
+                    return;
+                }
+                const payload = await response.json();
+                if (!Array.isArray(payload.matches)) {
+                    scoreStatus.textContent = "Live updates returned invalid data. Retrying automatically.";
+                    return;
+                }
+                renderScores(payload.matches);
+                scoreStatus.textContent = "Fixtures update automatically every 5 seconds.";
             } catch {
-                scoreStatus.textContent = "Live scores are temporarily unavailable. Retrying automatically.";
-                return;
+                scoreStatus.textContent = "Live updates are unavailable. Retrying automatically.";
             }
-            if (!response.ok) {
-                scoreStatus.textContent = "Live scores are temporarily unavailable. Retrying automatically.";
-                return;
-            }
-            const payload = await response.json();
-            if (!Array.isArray(payload.matches)) {
-                scoreStatus.textContent = "Live scores are temporarily unavailable. Retrying automatically.";
-                return;
-            }
-            renderScores(payload.matches);
-            scoreStatus.textContent = "Scores update automatically every 5 seconds.";
         }
 
         window.setInterval(refreshScores, 5000);

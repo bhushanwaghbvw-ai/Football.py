@@ -11,6 +11,7 @@ from sqlalchemy import (
     literal_column,
     String,
     Text,
+    UniqueConstraint,
     func,
 )
 from sqlalchemy.orm import Mapped, mapped_column, relationship
@@ -30,6 +31,13 @@ class MatchStatus(str, Enum):
     PAUSED = "paused"
     COMPLETED = "completed"
     CANCELLED = "cancelled"
+
+
+class Sport(str, Enum):
+    FOOTBALL = "football"
+    TENNIS = "tennis"
+    CHESS = "chess"
+    CRICKET = "cricket"
 
 
 class User(Base):
@@ -78,6 +86,81 @@ class Branch(Base):
     )
     grounds: Mapped[list["Ground"]] = relationship(back_populates="branch")
     teams: Mapped[list["Team"]] = relationship(back_populates="branch")
+
+
+class Tournament(Base):
+    __tablename__ = "tournaments"
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True)
+    name: Mapped[str] = mapped_column(String(120), nullable=False)
+    description: Mapped[str | None] = mapped_column(String(1000))
+    is_active: Mapped[bool] = mapped_column(Boolean, default=True, nullable=False)
+    created_at: Mapped[datetime] = mapped_column(
+        UTCDateTime(),
+        default=lambda: datetime.now(timezone.utc),
+        nullable=False,
+    )
+    updated_at: Mapped[datetime] = mapped_column(
+        UTCDateTime(),
+        default=lambda: datetime.now(timezone.utc),
+        onupdate=lambda: datetime.now(timezone.utc),
+        nullable=False,
+    )
+    competitions: Mapped[list["Competition"]] = relationship(
+        back_populates="tournament",
+        cascade="all, delete-orphan",
+    )
+
+
+class Competition(Base):
+    __tablename__ = "competitions"
+    __table_args__ = (
+        UniqueConstraint("tournament_id", "name", name="uq_competitions_tournament_name"),
+    )
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True)
+    tournament_id: Mapped[int] = mapped_column(
+        ForeignKey("tournaments.id", ondelete="CASCADE"),
+        nullable=False,
+    )
+    name: Mapped[str] = mapped_column(String(120), nullable=False)
+    sport: Mapped[Sport] = mapped_column(
+        SqlEnum(Sport, native_enum=False, length=16),
+        nullable=False,
+    )
+    is_active: Mapped[bool] = mapped_column(Boolean, default=True, nullable=False)
+    created_at: Mapped[datetime] = mapped_column(
+        UTCDateTime(),
+        default=lambda: datetime.now(timezone.utc),
+        nullable=False,
+    )
+    tournament: Mapped[Tournament] = relationship(back_populates="competitions")
+    teams: Mapped[list["CompetitionTeam"]] = relationship(
+        back_populates="competition",
+        cascade="all, delete-orphan",
+    )
+    matches: Mapped[list["Match"]] = relationship(back_populates="competition")
+
+
+class CompetitionTeam(Base):
+    __tablename__ = "competition_teams"
+    __table_args__ = (
+        UniqueConstraint("competition_id", "team_id", name="uq_competition_team"),
+    )
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True)
+    competition_id: Mapped[int] = mapped_column(
+        ForeignKey("competitions.id", ondelete="CASCADE"),
+        nullable=False,
+    )
+    team_id: Mapped[int] = mapped_column(ForeignKey("teams.id"), nullable=False)
+    created_at: Mapped[datetime] = mapped_column(
+        UTCDateTime(),
+        default=lambda: datetime.now(timezone.utc),
+        nullable=False,
+    )
+    competition: Mapped[Competition] = relationship(back_populates="teams")
+    team: Mapped["Team"] = relationship()
 
 
 class Ground(Base):
@@ -161,6 +244,7 @@ class Match(Base):
     __tablename__ = "matches"
 
     id: Mapped[int] = mapped_column(Integer, primary_key=True)
+    competition_id: Mapped[int | None] = mapped_column(ForeignKey("competitions.id"))
     home_team_id: Mapped[int] = mapped_column(ForeignKey("teams.id"), nullable=False)
     away_team_id: Mapped[int] = mapped_column(ForeignKey("teams.id"), nullable=False)
     ground_id: Mapped[int] = mapped_column(ForeignKey("grounds.id"), nullable=False)
@@ -172,6 +256,7 @@ class Match(Base):
         default=MatchStatus.SCHEDULED,
         nullable=False,
     )
+    result: Mapped[dict | None] = mapped_column(JSON)
     created_at: Mapped[datetime] = mapped_column(
         UTCDateTime(),
         default=lambda: datetime.now(timezone.utc),
@@ -188,6 +273,7 @@ class Match(Base):
     away_team: Mapped[Team] = relationship(foreign_keys=[away_team_id], back_populates="away_matches")
     ground: Mapped[Ground] = relationship(back_populates="matches")
     referee: Mapped[User] = relationship(back_populates="assigned_matches", foreign_keys=[referee_user_id])
+    competition: Mapped[Competition | None] = relationship(back_populates="matches")
     events: Mapped[list["MatchEvent"]] = relationship(
         back_populates="match",
         order_by="MatchEvent.created_at, MatchEvent.id",

@@ -4,7 +4,8 @@ services:
     runtime: docker
     plan: free
     region: singapore
-    branch: Fit-1
+    branch: main
+    autoDeployTrigger: 'checksPass'
     dockerfilePath: ./Dockerfile
     dockerContext: .
     dockerCommand: sh api/start_api.sh
@@ -26,7 +27,8 @@ services:
     runtime: docker
     plan: free
     region: singapore
-    branch: Fit-1
+    branch: main
+    autoDeployTrigger: 'checksPass'
     dockerfilePath: ./Dockerfile
     dockerContext: .
     dockerCommand: gunicorn config.wsgi:application --chdir ui --bind 0.0.0.0:$PORT --workers 2

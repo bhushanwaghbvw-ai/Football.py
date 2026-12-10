@@ -1,9 +1,10 @@
 import re
 from datetime import datetime, timezone
+from typing import Annotated, Literal
 
 from pydantic import AwareDatetime, BaseModel, ConfigDict, Field, field_validator, model_validator
 
-from app.models import MatchStatus, Role
+from app.models import MatchStatus, Role, Sport
 
 
 class LoginRequest(BaseModel):
@@ -98,6 +99,52 @@ class BranchResponse(BaseModel):
     is_active: bool
 
 
+class TournamentCreate(BaseModel):
+    name: str = Field(min_length=1, max_length=120)
+    description: str | None = Field(default=None, max_length=1000)
+
+    @field_validator("name")
+    @classmethod
+    def normalize_name(cls, value: str) -> str:
+        normalized = value.strip()
+        if not normalized:
+            raise ValueError("Tournament name cannot be blank.")
+        return normalized
+
+
+class TournamentResponse(BaseModel):
+    id: int
+    name: str
+    description: str | None
+    is_active: bool
+
+
+class CompetitionCreate(BaseModel):
+    name: str = Field(min_length=1, max_length=120)
+    sport: Sport
+
+    @field_validator("name")
+    @classmethod
+    def normalize_name(cls, value: str) -> str:
+        normalized = value.strip()
+        if not normalized:
+            raise ValueError("Competition name cannot be blank.")
+        return normalized
+
+
+class CompetitionResponse(BaseModel):
+    id: int
+    tournament_id: int
+    tournament_name: str
+    name: str
+    sport: Sport
+    is_active: bool
+
+
+class CompetitionTeamCreate(BaseModel):
+    team_id: int = Field(gt=0)
+
+
 class PublicRegistrationRequest(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
@@ -122,6 +169,78 @@ class PublicRegistrationRequest(BaseModel):
                 "Enter 8-15 digits, with an optional leading + and country code."
             )
         return normalized
+
+
+class TennisSetResult(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    home_games: int = Field(ge=0, le=99)
+    away_games: int = Field(ge=0, le=99)
+    home_tiebreak_points: int | None = Field(default=None, ge=0, le=99)
+    away_tiebreak_points: int | None = Field(default=None, ge=0, le=99)
+
+    @model_validator(mode="after")
+    def validate_set(self):
+        if self.home_games == self.away_games:
+            raise ValueError("A tennis set must have a winner.")
+        if (self.home_tiebreak_points is None) != (self.away_tiebreak_points is None):
+            raise ValueError("Provide both tiebreak point totals or neither.")
+        return self
+
+
+class TennisResult(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    sport: Literal["tennis"]
+    sets: list[TennisSetResult] = Field(min_length=1, max_length=5)
+
+    @model_validator(mode="after")
+    def validate_match_winner(self):
+        home_sets = sum(item.home_games > item.away_games for item in self.sets)
+        away_sets = len(self.sets) - home_sets
+        if home_sets == away_sets:
+            raise ValueError("A tennis result must identify a match winner.")
+        return self
+
+
+class ChessResult(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    sport: Literal["chess"]
+    outcome: Literal["home_win", "draw", "away_win"]
+
+
+class CricketInningsResult(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    team_id: int = Field(gt=0)
+    runs: int = Field(ge=0)
+    wickets: int = Field(ge=0, le=10)
+    overs: int = Field(ge=0)
+    balls: int = Field(ge=0, le=5)
+
+
+class CricketResult(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    sport: Literal["cricket"]
+    innings: list[CricketInningsResult] = Field(min_length=2)
+    outcome: Literal["home_win", "draw", "away_win", "no_result"]
+
+    @model_validator(mode="after")
+    def require_both_teams(self):
+        team_ids = {innings.team_id for innings in self.innings}
+        if len(team_ids) < 2:
+            raise ValueError("Cricket innings must include both participating teams.")
+        return self
+
+
+FixtureResult = Annotated[
+    TennisResult | ChessResult | CricketResult,
+    Field(discriminator="sport"),
+]
+
+
 class GroundCreate(BaseModel):
     branch_id: int = Field(gt=0)
     name: str = Field(min_length=1, max_length=100)
@@ -219,6 +338,7 @@ class TeamResponse(BaseModel):
 
 
 class MatchCreate(BaseModel):
+    competition_id: int | None = Field(default=None, gt=0)
     home_team_id: int = Field(gt=0)
     away_team_id: int = Field(gt=0)
     ground_id: int = Field(gt=0)
@@ -245,6 +365,7 @@ class MatchCreate(BaseModel):
 
 
 class MatchUpdate(BaseModel):
+    competition_id: int | None = Field(default=None, gt=0)
     home_team_id: int | None = Field(default=None, gt=0)
     away_team_id: int | None = Field(default=None, gt=0)
     ground_id: int | None = Field(default=None, gt=0)
@@ -288,6 +409,11 @@ class MatchEventResponse(BaseModel):
 
 class MatchResponse(BaseModel):
     id: int
+    competition_id: int | None = None
+    tournament_id: int | None = None
+    tournament_name: str | None = None
+    competition_name: str | None = None
+    sport: Sport | None = None
     home_team_id: int
     home_team_name: str
     away_team_id: int
@@ -303,6 +429,7 @@ class MatchResponse(BaseModel):
     status: MatchStatus
     home_score: int
     away_score: int
+    result: dict | None = None
     created_at: AwareDatetime
     updated_at: AwareDatetime
     events: list[MatchEventResponse] = Field(default_factory=list)
@@ -310,6 +437,23 @@ class MatchResponse(BaseModel):
 
 class MatchStatusUpdate(BaseModel):
     status: MatchStatus
+
+
+class MatchResultUpdate(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    result: FixtureResult
+    reason: str | None = Field(default=None, max_length=500)
+
+    @field_validator("reason")
+    @classmethod
+    def normalize_reason(cls, value: str | None) -> str | None:
+        if value is None:
+            return None
+        normalized = value.strip()
+        if not normalized:
+            raise ValueError("A result correction reason cannot be blank.")
+        return normalized
 
 
 class GoalCreate(BaseModel):

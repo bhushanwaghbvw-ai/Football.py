@@ -1,0 +1,73 @@
+{% extends "scoreboard/base.html" %}
+
+{% block title %}Fixture details | AQM Tournament Scoreboard{% endblock %}
+
+{% block content %}
+    <p><a href="{% url 'home' %}">Back to dashboard</a></p>
+    {% if error %}
+        <p role="alert">{{ error }}</p>
+    {% elif fixture %}
+        <h1>{{ fixture.home_team_name }} vs {{ fixture.away_team_name }}</h1>
+        <dl>
+            <dt>Tournament</dt>
+            <dd>{{ fixture.tournament_name|default:"Legacy fixture" }}</dd>
+            <dt>Sport</dt>
+            <dd>{{ fixture.sport|default:"football"|title }}</dd>
+            <dt>Branch and ground</dt>
+            <dd>{{ fixture.branch_name|default:"Unassigned" }} - {{ fixture.ground_name }}</dd>
+            <dt>Scheduled</dt>
+            <dd>{{ fixture.scheduled_start_at }}</dd>
+            <dt>Status</dt>
+            <dd id="fixture-status" aria-live="polite">{{ fixture.status|title }}</dd>
+            <dt>Result</dt>
+            <dd id="fixture-result" aria-live="polite">{{ fixture.result_display }}</dd>
+        </dl>
+        <p id="fixture-update-status" role="status" aria-live="polite">
+            Fixture details refresh automatically every 5 seconds.
+        </p>
+        <h2>Fixture history</h2>
+        {% if fixture.events %}
+            <ol>
+                {% for event in fixture.events %}
+                    <li>
+                        {{ event.created_at }} - {{ event.event_type|title }}:
+                        {{ event.team_name }}
+                        {% if event.minute != None %}({{ event.minute }}'){% endif %}
+                        {% if not event.is_active %}(removed){% endif %}
+                        {% if event.correction_reason %}- {{ event.correction_reason }}{% endif %}
+                    </li>
+                {% endfor %}
+            </ol>
+        {% else %}
+            <p>No recorded events.</p>
+        {% endif %}
+        <script>
+            const fixtureDataUrl = "{% url 'public_fixture_data' fixture.id %}";
+            const fixtureStatus = document.getElementById("fixture-status");
+            const fixtureResult = document.getElementById("fixture-result");
+            const updateStatus = document.getElementById("fixture-update-status");
+
+            async function refreshFixture() {
+                try {
+                    const response = await fetch(fixtureDataUrl, { cache: "no-store" });
+                    if (!response.ok) {
+                        updateStatus.textContent = "Fixture updates are delayed. Retrying automatically.";
+                        return;
+                    }
+                    const payload = await response.json();
+                    if (!payload.fixture) {
+                        updateStatus.textContent = "Fixture updates returned invalid data. Retrying automatically.";
+                        return;
+                    }
+                    fixtureStatus.textContent = payload.fixture.status;
+                    fixtureResult.textContent = payload.fixture.result_display;
+                    updateStatus.textContent = "Fixture details refresh automatically every 5 seconds.";
+                } catch {
+                    updateStatus.textContent = "Fixture updates are delayed. Retrying automatically.";
+                }
+            }
+
+            window.setInterval(refreshFixture, 5000);
+        </script>
+    {% endif %}
+{% endblock %}

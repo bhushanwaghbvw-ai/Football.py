@@ -115,6 +115,10 @@ class TeamForm(forms.Form):
 
 
 class MatchForm(forms.Form):
+    competition_id = forms.ChoiceField(
+        label="Tournament competition",
+        choices=(("", "Choose a tournament competition"),),
+    )
     home_team_id = forms.ChoiceField(label="Home team")
     away_team_id = forms.ChoiceField(label="Away team")
     ground_id = forms.ChoiceField()
@@ -139,6 +143,8 @@ class MatchForm(forms.Form):
         teams: list[dict],
         grounds: list[dict],
         referees: list[dict],
+        competitions: list[dict] | None = None,
+        require_competition: bool = True,
         **kwargs,
     ):
         super().__init__(*args, **kwargs)
@@ -153,6 +159,62 @@ class MatchForm(forms.Form):
         ]
         self.fields["referee_user_id"].choices = [
             (str(item["id"]), item["username"]) for item in referees
+        ]
+        self.fields["competition_id"].choices = [("", "Legacy football match")] + [
+            (
+                str(item["id"]),
+                f"{item['tournament_name']} - {item['name']} ({item['sport']})",
+            )
+            for item in (competitions or [])
+        ]
+        self.fields["competition_id"].required = require_competition
+        if require_competition:
+            self.fields["competition_id"].choices = [
+                ("", "Choose a tournament competition"),
+                *self.fields["competition_id"].choices[1:],
+            ]
+
+
+class TournamentCreateForm(forms.Form):
+    name = forms.CharField(max_length=120, label="Tournament name")
+    description = forms.CharField(max_length=1000, required=False)
+
+
+class CompetitionCreateForm(forms.Form):
+    tournament_id = forms.ChoiceField(label="Tournament")
+    name = forms.CharField(max_length=120, label="Competition name")
+    sport = forms.ChoiceField(
+        choices=(
+            ("football", "Football"),
+            ("tennis", "Tennis"),
+            ("chess", "Chess"),
+            ("cricket", "Cricket"),
+        )
+    )
+
+    def __init__(self, *args, tournaments: list[dict], **kwargs):
+        super().__init__(*args, **kwargs)
+        self.fields["tournament_id"].choices = [
+            (str(item["id"]), item["name"]) for item in tournaments
+        ]
+
+
+class CompetitionTeamForm(forms.Form):
+    competition_id = forms.ChoiceField(label="Competition")
+    team_id = forms.ChoiceField(label="Branch team")
+
+    def __init__(self, *args, competitions: list[dict], teams: list[dict], **kwargs):
+        super().__init__(*args, **kwargs)
+        self.fields["competition_id"].choices = [
+            (
+                str(item["id"]),
+                f"{item['tournament_name']} - {item['name']} ({item['sport']})",
+            )
+            for item in competitions
+        ]
+        self.fields["team_id"].choices = [
+            (str(item["id"]), f"{item['name']} ({item['branch_name']})")
+            for item in teams
         ]
 
     def clean(self):
@@ -200,6 +262,149 @@ class MatchStatusForm(forms.Form):
             ("completed", "Finish"),
         )
     )
+
+
+class MatchResultForm(forms.Form):
+    def __init__(
+        self,
+        *args,
+        sport: str,
+        home_team_id: int,
+        away_team_id: int,
+        home_team_name: str,
+        away_team_name: str,
+        has_result: bool = False,
+        **kwargs,
+    ):
+        super().__init__(*args, **kwargs)
+        self.sport = sport
+        self.home_team_id = home_team_id
+        self.away_team_id = away_team_id
+        if sport == "tennis":
+            self.fields["sets"] = forms.CharField(
+                label="Set scores",
+                help_text="Enter set scores like 6-4, 7-6(7-5).",
+                required=True,
+                max_length=100,
+            )
+        elif sport == "chess":
+            self.fields["outcome"] = forms.ChoiceField(
+                choices=(
+                    ("home_win", f"{home_team_name} wins"),
+                    ("draw", "Draw"),
+                    ("away_win", f"{away_team_name} wins"),
+                )
+            )
+        elif sport == "cricket":
+            self.fields["home_runs"] = forms.IntegerField(min_value=0, label=f"{home_team_name} runs")
+            self.fields["home_wickets"] = forms.IntegerField(
+                min_value=0, max_value=10, label=f"{home_team_name} wickets"
+            )
+            self.fields["home_overs"] = forms.CharField(
+                label=f"{home_team_name} overs",
+                help_text="Use cricket notation, for example 19.3.",
+                max_length=6,
+            )
+            self.fields["away_runs"] = forms.IntegerField(min_value=0, label=f"{away_team_name} runs")
+            self.fields["away_wickets"] = forms.IntegerField(
+                min_value=0, max_value=10, label=f"{away_team_name} wickets"
+            )
+            self.fields["away_overs"] = forms.CharField(
+                label=f"{away_team_name} overs",
+                help_text="Use cricket notation, for example 19.3.",
+                max_length=6,
+            )
+            self.fields["outcome"] = forms.ChoiceField(
+                choices=(
+                    ("home_win", f"{home_team_name} wins"),
+                    ("draw", "Draw"),
+                    ("away_win", f"{away_team_name} wins"),
+                    ("no_result", "No result"),
+                )
+            )
+        self.fields["reason"] = forms.CharField(
+            max_length=500,
+            required=has_result,
+            label="Correction reason",
+            help_text="Required when replacing a previously recorded result."
+            if has_result
+            else "",
+        )
+
+    def clean(self):
+        cleaned = super().clean()
+        if self.sport == "tennis" and "sets" in cleaned:
+            sets = []
+            for value in cleaned["sets"].split(","):
+                parsed = re.fullmatch(
+                    r"\s*(\d{1,2})-(\d{1,2})(?:\((\d{1,2})-(\d{1,2})\))?\s*",
+                    value,
+                )
+                if parsed is None:
+                    self.add_error("sets", "Enter each set as games-games with an optional tiebreak.")
+                    return cleaned
+                home_games, away_games, home_tb, away_tb = parsed.groups()
+                if int(home_games) == int(away_games):
+                    self.add_error("sets", "Every set must have a winner.")
+                    return cleaned
+                sets.append(
+                    {
+                        "home_games": int(home_games),
+                        "away_games": int(away_games),
+                        "home_tiebreak_points": int(home_tb) if home_tb is not None else None,
+                        "away_tiebreak_points": int(away_tb) if away_tb is not None else None,
+                    }
+                )
+            if not 1 <= len(sets) <= 5:
+                self.add_error("sets", "Enter between one and five sets.")
+                return cleaned
+            if sum(item["home_games"] > item["away_games"] for item in sets) * 2 == len(sets):
+                self.add_error("sets", "The set scores must identify a match winner.")
+                return cleaned
+            cleaned["result"] = {"sport": "tennis", "sets": sets}
+        elif self.sport == "chess" and "outcome" in cleaned:
+            cleaned["result"] = {"sport": "chess", "outcome": cleaned["outcome"]}
+        elif self.sport == "cricket":
+            required_fields = (
+                "home_runs",
+                "home_wickets",
+                "home_overs",
+                "away_runs",
+                "away_wickets",
+                "away_overs",
+                "outcome",
+            )
+            if any(field not in cleaned for field in required_fields):
+                return cleaned
+            for side in ("home", "away"):
+                overs = cleaned.get(f"{side}_overs", "")
+                parsed = re.fullmatch(r"(\d{1,3})(?:\.([0-5]))?", overs.strip())
+                if parsed is None:
+                    self.add_error(f"{side}_overs", "Enter overs as whole overs with zero to five balls.")
+                    return cleaned
+                cleaned[f"{side}_overs_value"] = int(parsed.group(1))
+                cleaned[f"{side}_balls_value"] = int(parsed.group(2) or 0)
+            cleaned["result"] = {
+                "sport": "cricket",
+                "innings": [
+                    {
+                        "team_id": self.home_team_id,
+                        "runs": cleaned["home_runs"],
+                        "wickets": cleaned["home_wickets"],
+                        "overs": cleaned["home_overs_value"],
+                        "balls": cleaned["home_balls_value"],
+                    },
+                    {
+                        "team_id": self.away_team_id,
+                        "runs": cleaned["away_runs"],
+                        "wickets": cleaned["away_wickets"],
+                        "overs": cleaned["away_overs_value"],
+                        "balls": cleaned["away_balls_value"],
+                    },
+                ],
+                "outcome": cleaned["outcome"],
+            }
+        return cleaned
 
 
 class GoalForm(forms.Form):

@@ -10,6 +10,8 @@ from scoreboard.api_client import api_detail, api_headers, api_url
 from scoreboard.forms import (
     BranchForm,
     BranchUpdateForm,
+    CompetitionCreateForm,
+    CompetitionTeamForm,
     CreateAccountForm,
     EventCorrectionForm,
     GoalForm,
@@ -17,10 +19,12 @@ from scoreboard.forms import (
     GroundUpdateForm,
     LoginForm,
     MatchForm,
+    MatchResultForm,
     MatchStatusForm,
     SignupForm,
     TeamForm,
     TeamUpdateForm,
+    TournamentCreateForm,
     UpdateAccountForm,
 )
 
@@ -50,22 +54,26 @@ def role_required(role: str):
     return decorator
 
 
-def home(request: HttpRequest) -> HttpResponse:
-    matches, match_error = _fetch_public_matches()
-    return render(
-        request,
-        "scoreboard/home.html",
-        {
-            "matches": matches or [],
-            "scores_unavailable": matches is None,
-            "match_error": match_error,
-        },
-    )
+PUBLIC_FILTERS = ("tournament_id", "sport", "branch_id", "ground_id", "status", "team")
 
 
-def _fetch_public_matches() -> tuple[list[dict] | None, str | None]:
+def _dashboard_filters(query) -> dict[str, str]:
+    return {
+        key: value
+        for key in PUBLIC_FILTERS
+        if (value := query.get(key, "").strip())
+    }
+
+
+def _fetch_public_matches(
+    filters: dict[str, str] | None = None,
+) -> tuple[list[dict] | None, str | None]:
     try:
-        response = requests.get(api_url("/api/matches"), timeout=5)
+        response = requests.get(
+            api_url("/api/matches"),
+            params=filters or {},
+            timeout=5,
+        )
     except requests.RequestException:
         return None, "The score service is unavailable. Please try again."
     if response.status_code != 200:
@@ -76,18 +84,175 @@ def _fetch_public_matches() -> tuple[list[dict] | None, str | None]:
         return None, "The score service returned an invalid response."
     if not isinstance(matches, list):
         return None, "The score service returned an invalid response."
-    return matches, None
+    return [_with_result_display(match) for match in matches], None
 
 
 @require_GET
-def public_match_scores(_request: HttpRequest) -> JsonResponse:
-    matches, _error = _fetch_public_matches()
+def public_match_scores(request: HttpRequest) -> JsonResponse:
+    matches, error = _fetch_public_matches(_dashboard_filters(request.GET))
     if matches is None:
         return JsonResponse(
-            {"detail": "Live scores are temporarily unavailable."},
+            {"detail": error or "Live scores are temporarily unavailable."},
             status=503,
         )
     return JsonResponse({"matches": matches})
+
+
+def _fetch_dashboard_options() -> tuple[dict | None, str | None]:
+    try:
+        response = requests.get(api_url("/api/dashboard/options"), timeout=5)
+    except requests.RequestException:
+        return None, "Dashboard filters are temporarily unavailable."
+    if response.status_code != 200:
+        return None, api_detail(response)
+    try:
+        options = response.json()
+    except ValueError:
+        return None, "The dashboard filter service returned an invalid response."
+    required = {"branches", "grounds", "tournaments", "sports", "statuses"}
+    if not isinstance(options, dict) or not required.issubset(options):
+        return None, "The dashboard filter service returned an invalid response."
+    return options, None
+
+
+def _with_result_display(match: dict) -> dict:
+    result = match.get("result")
+    sport = match.get("sport")
+    if sport == "tennis" and isinstance(result, dict):
+        label = ", ".join(
+            f"{item['home_games']}-{item['away_games']}"
+            + (
+                f" ({item['home_tiebreak_points']}-{item['away_tiebreak_points']})"
+                if item.get("home_tiebreak_points") is not None
+                else ""
+            )
+            for item in result.get("sets", [])
+        )
+    elif sport == "chess" and isinstance(result, dict):
+        label = {
+            "home_win": f"{match['home_team_name']} won",
+            "draw": "Draw",
+            "away_win": f"{match['away_team_name']} won",
+        }.get(result.get("outcome"), "Result pending")
+    elif sport == "cricket" and isinstance(result, dict):
+        team_names = {
+            match.get("home_team_id"): match.get("home_team_name", "Home"),
+            match.get("away_team_id"): match.get("away_team_name", "Away"),
+        }
+        innings_label = "; ".join(
+            f"{team_names.get(item.get('team_id'), 'Team')}: "
+            f"{item.get('runs')}/{item.get('wickets')} "
+            f"({item.get('overs')}.{item.get('balls')} ov)"
+            for item in result.get("innings", [])
+        )
+        outcome = {
+            "home_win": f"{match.get('home_team_name', 'Home')} won",
+            "draw": "Draw",
+            "away_win": f"{match.get('away_team_name', 'Away')} won",
+            "no_result": "No result",
+        }.get(result.get("outcome"), "Outcome pending")
+        label = f"{innings_label} - {outcome}"
+    else:
+        label = f"{match.get('home_score', 0)} - {match.get('away_score', 0)}"
+    return {**match, "result_display": label}
+
+
+def _match_result_form(match: dict) -> MatchResultForm | None:
+    if match.get("sport") not in {"tennis", "chess", "cricket"}:
+        return None
+    has_result = match.get("result") is not None
+    if match.get("status") not in {"live", "paused"} and not (
+        match.get("status") == "completed" and has_result
+    ):
+        return None
+    return MatchResultForm(
+        sport=match["sport"],
+        home_team_id=match["home_team_id"],
+        away_team_id=match["away_team_id"],
+        home_team_name=match["home_team_name"],
+        away_team_name=match["away_team_name"],
+        has_result=has_result,
+    )
+
+
+def home(request: HttpRequest) -> HttpResponse:
+    matches, match_error = _fetch_public_matches(_dashboard_filters(request.GET))
+    options, options_error = _fetch_dashboard_options()
+    return render(
+        request,
+        "scoreboard/home.html",
+        {
+            "matches": matches or [],
+            "scores_unavailable": matches is None,
+            "match_error": match_error,
+            "options": options or {
+                "branches": [],
+                "grounds": [],
+                "tournaments": [],
+                "sports": [],
+                "statuses": [],
+            },
+            "filters_error": options_error,
+            "filters": _dashboard_filters(request.GET),
+        },
+    )
+
+
+def fixture_detail(request: HttpRequest, match_id: int) -> HttpResponse:
+    try:
+        response = requests.get(api_url(f"/api/matches/{match_id}"), timeout=5)
+    except requests.RequestException:
+        return render(
+            request,
+            "scoreboard/fixture_detail.html",
+            {"fixture": None, "error": "The fixture service is unavailable. Please try again."},
+            status=503,
+        )
+    if response.status_code != 200:
+        return render(
+            request,
+            "scoreboard/fixture_detail.html",
+            {"fixture": None, "error": api_detail(response)},
+            status=response.status_code,
+        )
+    try:
+        fixture = response.json()
+    except ValueError:
+        return render(
+            request,
+            "scoreboard/fixture_detail.html",
+            {"fixture": None, "error": "The fixture service returned an invalid response."},
+            status=502,
+        )
+    return render(
+        request,
+        "scoreboard/fixture_detail.html",
+        {"fixture": _with_result_display(fixture), "error": None},
+    )
+
+
+@require_GET
+def public_fixture_data(_request: HttpRequest, match_id: int) -> JsonResponse:
+    try:
+        response = requests.get(api_url(f"/api/matches/{match_id}"), timeout=5)
+    except requests.RequestException:
+        return JsonResponse(
+            {"detail": "The fixture service is unavailable. Retrying automatically."},
+            status=503,
+        )
+    if response.status_code != 200:
+        return JsonResponse(
+            {"detail": api_detail(response)},
+            status=response.status_code,
+        )
+    try:
+        fixture = response.json()
+    except ValueError:
+        return JsonResponse(
+            {"detail": "The fixture service returned an invalid response."},
+            status=502,
+        )
+    return JsonResponse({"fixture": _with_result_display(fixture)})
 
 
 def health(_request: HttpRequest) -> JsonResponse:
@@ -536,8 +701,106 @@ def admin_match_list(request: HttpRequest) -> HttpResponse:
         failure = _handle_api_get_error(request, response)
         if failure is not None:
             return failure
-        matches = response.json()
+        matches = [_with_result_display(item) for item in response.json()]
     return render(request, "scoreboard/admin_matches.html", {"matches": matches})
+
+
+@administrator_required
+def tournament_management(request: HttpRequest) -> HttpResponse:
+    try:
+        responses = [
+            _admin_get(request, "/api/admin/tournaments"),
+            _admin_get(request, "/api/admin/competitions/lookup"),
+            _admin_get(request, "/api/admin/teams/lookup"),
+        ]
+    except requests.RequestException:
+        responses = []
+        messages.error(request, "The tournament service is unavailable. Please try again.")
+
+    tournaments = []
+    competitions = []
+    teams = []
+    if responses:
+        for response in responses:
+            if response.status_code != 200:
+                failure = _handle_api_get_error(request, response)
+                if failure is not None:
+                    return failure
+                messages.error(request, api_detail(response))
+                break
+        else:
+            tournaments, competitions, teams = [response.json() for response in responses]
+
+    action = request.POST.get("action") if request.method == "POST" else None
+    data = request.POST if request.method == "POST" else None
+    tournament_form = TournamentCreateForm(
+        data if action == "create_tournament" else None,
+    )
+    competition_form = CompetitionCreateForm(
+        data if action == "create_competition" else None,
+        tournaments=tournaments,
+    )
+    team_form = CompetitionTeamForm(
+        data if action == "add_team" else None,
+        competitions=competitions,
+        teams=teams,
+    )
+
+    operation = None
+    payload = None
+    selected_form = None
+    if action == "create_tournament":
+        selected_form = tournament_form
+        operation = "/api/admin/tournaments"
+        payload = None
+    elif action == "create_competition":
+        selected_form = competition_form
+    elif action == "add_team":
+        selected_form = team_form
+
+    if selected_form is not None and selected_form.is_valid():
+        if action == "create_tournament":
+            payload = {
+                "name": tournament_form.cleaned_data["name"],
+                "description": tournament_form.cleaned_data["description"].strip() or None,
+            }
+        elif action == "create_competition":
+            tournament_id = competition_form.cleaned_data["tournament_id"]
+            operation = f"/api/admin/tournaments/{tournament_id}/competitions"
+            payload = {
+                "name": competition_form.cleaned_data["name"],
+                "sport": competition_form.cleaned_data["sport"],
+            }
+        else:
+            competition_id = team_form.cleaned_data["competition_id"]
+            operation = f"/api/admin/competitions/{competition_id}/teams"
+            payload = {"team_id": int(team_form.cleaned_data["team_id"])}
+
+        try:
+            response = _admin_post(request, operation, payload)
+        except requests.RequestException:
+            messages.error(request, "The tournament service is unavailable. No changes were saved.")
+        else:
+            if _handle_api_write_error(request, response):
+                return redirect("login")
+            if response.status_code == 201:
+                messages.success(request, "Tournament setup saved.")
+                return redirect("tournament_management")
+            messages.error(request, api_detail(response))
+    elif action not in {None, "create_tournament", "create_competition", "add_team"}:
+        messages.error(request, "Choose a valid tournament setup action.")
+
+    return render(
+        request,
+        "scoreboard/tournaments.html",
+        {
+            "tournaments": tournaments,
+            "competitions": competitions,
+            "tournament_form": tournament_form,
+            "competition_form": competition_form,
+            "team_form": team_form,
+        },
+    )
 
 
 def _match_form_choices(request: HttpRequest):
@@ -545,6 +808,7 @@ def _match_form_choices(request: HttpRequest):
         _admin_get(request, "/api/admin/teams/lookup"),
         _admin_get(request, "/api/admin/grounds/lookup"),
         _admin_get(request, "/api/admin/referees/lookup"),
+        _admin_get(request, "/api/admin/competitions/lookup"),
     ]
     for response in responses:
         if response.status_code != 200:
@@ -553,11 +817,15 @@ def _match_form_choices(request: HttpRequest):
         "teams": responses[0].json(),
         "grounds": responses[1].json(),
         "referees": responses[2].json(),
+        "competitions": responses[3].json(),
     }
 
 
 def _match_form_payload(form: MatchForm) -> dict:
     payload = dict(form.cleaned_data)
+    competition_id = payload.pop("competition_id", "")
+    if competition_id:
+        payload["competition_id"] = int(competition_id)
     payload.update(
         {
             "home_team_id": int(payload["home_team_id"]),
@@ -571,10 +839,15 @@ def _match_form_payload(form: MatchForm) -> dict:
     return payload
 
 
-def _match_form_context(request: HttpRequest, choices: dict, initial: dict | None = None):
+def _match_form_context(
+    request: HttpRequest,
+    choices: dict,
+    initial: dict | None = None,
+    require_competition: bool = True,
+):
     if request.method == "POST":
-        return MatchForm(request.POST, **choices)
-    return MatchForm(initial=initial, **choices)
+        return MatchForm(request.POST, require_competition=require_competition, **choices)
+    return MatchForm(initial=initial, require_competition=require_competition, **choices)
 
 
 @administrator_required
@@ -640,8 +913,14 @@ def edit_match(request: HttpRequest, match_id: int) -> HttpResponse:
         "referee_user_id": str(match["referee_user_id"]),
         "scheduled_start_at": match["scheduled_start_at"][:16],
         "scheduled_duration_minutes": match["scheduled_duration_minutes"],
+        "competition_id": str(match["competition_id"] or ""),
     }
-    form = _match_form_context(request, choices, initial)
+    form = _match_form_context(
+        request,
+        choices,
+        initial,
+        require_competition=match["competition_id"] is not None,
+    )
     if request.method == "POST" and form.is_valid():
         try:
             response = requests.patch(
@@ -713,7 +992,7 @@ def admin_match_operations(request: HttpRequest, match_id: int) -> HttpResponse:
     failure = _handle_api_get_error(request, response)
     if failure is not None:
         return failure
-    match = response.json()
+    match = _with_result_display(response.json())
     team_choices = [
         {"id": match["home_team_id"], "name": match["home_team_name"]},
         {"id": match["away_team_id"], "name": match["away_team_name"]},
@@ -724,6 +1003,7 @@ def admin_match_operations(request: HttpRequest, match_id: int) -> HttpResponse:
         {
             "match": match,
             "events": _match_event_items(match, team_choices),
+            "result_form": _match_result_form(match),
         },
     )
 
@@ -743,7 +1023,7 @@ def referee_match_list(request: HttpRequest) -> HttpResponse:
             messages.error(request, api_detail(response))
             matches = []
         else:
-            matches = response.json()
+            matches = [_with_result_display(item) for item in response.json()]
     return render(request, "scoreboard/referee_matches.html", {"matches": matches})
 
 
@@ -762,7 +1042,7 @@ def referee_match_detail(request: HttpRequest, match_id: int) -> HttpResponse:
         messages.error(request, api_detail(response))
         return redirect("referee_match_list")
 
-    match = response.json()
+    match = _with_result_display(response.json())
     team_choices = [
         {"id": match["home_team_id"], "name": match["home_team_name"]},
         {"id": match["away_team_id"], "name": match["away_team_name"]},
@@ -783,6 +1063,7 @@ def referee_match_detail(request: HttpRequest, match_id: int) -> HttpResponse:
             "events": event_items,
             "status_form": status_form,
             "goal_form": GoalForm(teams=team_choices),
+            "result_form": _match_result_form(match),
         },
     )
 
@@ -813,6 +1094,114 @@ def _match_operation_post(
     else:
         messages.error(request, api_detail(response))
     return redirect(detail_route, match_id=match_id)
+
+
+def _match_operation_put(
+    request: HttpRequest,
+    match_id: int,
+    payload: dict,
+    detail_route: str = "referee_match_detail",
+) -> HttpResponse:
+    try:
+        response = requests.put(
+            api_url(f"/api/matches/{match_id}/result"),
+            json=payload,
+            headers=api_headers(request),
+            timeout=5,
+        )
+    except requests.RequestException:
+        messages.error(request, "The match service is unavailable. No result was saved.")
+        return redirect(detail_route, match_id=match_id)
+    if response.status_code == 401:
+        request.session.flush()
+        messages.error(request, "Your session has expired. Please sign in again.")
+        return redirect("login")
+    if response.status_code == 200:
+        messages.success(request, "Sport result saved.")
+    else:
+        messages.error(request, api_detail(response))
+    return redirect(detail_route, match_id=match_id)
+
+
+@role_required("referee")
+@require_POST
+def referee_record_result(request: HttpRequest, match_id: int) -> HttpResponse:
+    try:
+        match_response = _admin_get(request, f"/api/referee/matches/{match_id}")
+    except requests.RequestException:
+        messages.error(request, "The match service is unavailable. No result was saved.")
+        return redirect("referee_match_list")
+    if match_response.status_code == 401:
+        request.session.flush()
+        messages.error(request, "Your session has expired. Please sign in again.")
+        return redirect("login")
+    if match_response.status_code != 200:
+        messages.error(request, api_detail(match_response))
+        return redirect("referee_match_list")
+    match = match_response.json()
+    sport = match.get("sport")
+    if sport not in {"tennis", "chess", "cricket"}:
+        messages.error(request, "This fixture does not accept a manually entered sport result.")
+        return redirect("referee_match_detail", match_id=match_id)
+    form = MatchResultForm(
+        request.POST,
+        sport=sport,
+        home_team_id=match["home_team_id"],
+        away_team_id=match["away_team_id"],
+        home_team_name=match["home_team_name"],
+        away_team_name=match["away_team_name"],
+        has_result=match.get("result") is not None,
+    )
+    if not form.is_valid():
+        messages.error(request, form.errors.as_text())
+        return redirect("referee_match_detail", match_id=match_id)
+    payload = {"result": form.cleaned_data["result"]}
+    if form.cleaned_data.get("reason"):
+        payload["reason"] = form.cleaned_data["reason"].strip()
+    return _match_operation_put(request, match_id, payload)
+
+
+@administrator_required
+@require_POST
+def admin_record_result(request: HttpRequest, match_id: int) -> HttpResponse:
+    try:
+        match_response = _admin_get(request, f"/api/admin/matches/{match_id}")
+    except requests.RequestException:
+        messages.error(request, "The match service is unavailable. No result was saved.")
+        return redirect("admin_match_operations", match_id=match_id)
+    if match_response.status_code == 401:
+        request.session.flush()
+        messages.error(request, "Your session has expired. Please sign in again.")
+        return redirect("login")
+    if match_response.status_code != 200:
+        messages.error(request, api_detail(match_response))
+        return redirect("admin_match_list")
+    match = match_response.json()
+    sport = match.get("sport")
+    if sport not in {"tennis", "chess", "cricket"}:
+        messages.error(request, "This fixture does not accept a manually entered sport result.")
+        return redirect("admin_match_operations", match_id=match_id)
+    form = MatchResultForm(
+        request.POST,
+        sport=sport,
+        home_team_id=match["home_team_id"],
+        away_team_id=match["away_team_id"],
+        home_team_name=match["home_team_name"],
+        away_team_name=match["away_team_name"],
+        has_result=match.get("result") is not None,
+    )
+    if not form.is_valid():
+        messages.error(request, form.errors.as_text())
+        return redirect("admin_match_operations", match_id=match_id)
+    payload = {"result": form.cleaned_data["result"]}
+    if form.cleaned_data.get("reason"):
+        payload["reason"] = form.cleaned_data["reason"].strip()
+    return _match_operation_put(
+        request,
+        match_id,
+        payload,
+        detail_route="admin_match_operations",
+    )
 
 
 @role_required("referee")

@@ -94,39 +94,39 @@ Description: Model AQM as the organization, configure its three current branches
 Depends on: T-003, T-005, T-006
 Acceptance: Three configured branches can operate independently; administrators can add/rename branches, create branch-owned teams/grounds, and schedule teams from different branches against each other.
 
-T-026 [ ] Modeling tournaments and sport competitions
+T-026 [~] Modeling tournaments and sport competitions
 Description: Add tournament/event and sport-competition records so one tournament can contain separate chess, tennis, football, cricket, and later sport competitions, each with its own participating teams and fixtures.
 Depends on: T-025, T-007
 Acceptance: A tournament can contain multiple sports and fixtures without mixing their teams or schedules.
 
-T-027 [ ] Adding sport-specific fixture result formats
+T-027 [~] Adding sport-specific fixture result formats
 Description: Replace the assumption that all fixtures score as football goals with validated sport profiles for football goal totals, tennis set results, chess win/draw/loss results, and cricket innings totals (runs, wickets, overs, and fixture outcome). Keep detailed chess aggregation, tennis variants, cricket formats/innings rules, standings, and tie-break rules subject to product decisions.
 Depends on: T-026, T-007, T-009
 Acceptance: Each fixture result is validated and displayed according to its competition sport; football event-derived scoring remains correct.
 
-T-028 [ ] Migrating the football baseline to tournament fixtures
+T-028 [~] Migrating the football baseline to tournament fixtures
 Description: Update API contracts, Django forms and views, authorization, scheduling, and audit records to use branch, tournament, sport competition, and fixture context. Preserve existing football match, event, and audit data in the schema migration.
 Depends on: T-025, T-026, T-027, T-010, T-011, T-013, T-014
 Acceptance: Existing football workflows continue through the generalized model, and concurrent fixtures across branches/sports remain isolated and auditable.
 
 PHASE 4 - VIEWER DASHBOARD
 
-T-015 [ ] Building the multi-branch tournament dashboard
+T-015 [~] Building the multi-branch tournament dashboard
 Description: Build the Django dashboard using tournament and fixture data retrieved from FastAPI; show scheduled, live, paused, completed, and cancelled fixtures with tournament, sport, branch, ground, teams, scheduled time, and sport-specific result.
 Depends on: T-025, T-026, T-027, T-028
 Acceptance: Fixtures from all AQM branches and sports appear together with clear context and statuses.
 
-T-016 [ ] Adding tournament, sport, branch, and team filters
+T-016 [~] Adding tournament, sport, branch, and team filters
 Description: Support combined filtering by tournament, sport, branch, ground, and status and searching by team name.
 Depends on: T-015
 Acceptance: Filters can be combined and an informative empty state is shown when there are no results.
 
-T-017 [ ] Building fixture detail and result history
+T-017 [~] Building fixture detail and result history
 Description: Build Django fixture-detail pages using FastAPI data for tournament, sport, teams, branch, ground, schedule, status, sport-specific result, and chronological events.
 Depends on: T-007, T-015, T-027
 Acceptance: Viewers can open a fixture and inspect its sport-appropriate result and history.
 
-T-018 [ ] Adding live result and status updates
+T-018 [~] Adding live result and status updates
 Description: Deliver sport-specific result and fixture-status updates from FastAPI WebSockets to connected Django dashboard and fixture-detail viewers without manual refresh; provide polling fallback and connection-state feedback.
 Depends on: T-015, T-017, T-027
 Acceptance: Under normal conditions, connected viewers see updates within five seconds; fallback behavior is clear when live connection is unavailable.

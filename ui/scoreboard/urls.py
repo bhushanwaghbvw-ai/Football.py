@@ -5,6 +5,7 @@ from scoreboard import views
 
 urlpatterns = [
     path("", views.home, name="home"),
+    path("public/matches/", views.public_match_scores, name="public_match_scores"),
     path("health/", views.health, name="health"),
     path("login/", views.login_view, name="login"),
     path("logout/", views.logout_view, name="logout"),

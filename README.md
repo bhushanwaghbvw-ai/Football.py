@@ -34,7 +34,7 @@ The API health endpoints are `http://localhost:18001/health/live` and `http://lo
 
 ## Free demo deployment (Render + Neon)
 
-The root `render.yaml` defines free Render Docker Web Services for the FastAPI API and Django UI. It pins deployments to `Fit-1`, generates independent API/UI secrets, and prompts for environment-specific values rather than storing credentials in Git.
+The root `render.yaml` defines free Render Docker Web Services for the FastAPI API and Django UI in Singapore, matching the recommended Neon region. It pins deployments to `Fit-1`, generates independent API/UI secrets, and prompts for environment-specific values rather than storing credentials in Git.
 
 1. Create a PostgreSQL project on [Neon](https://neon.com/) and copy its connection string. Use the direct connection string with SSL enabled.
 2. In Render, create a Blueprint from this GitHub repository and select the `Fit-1` branch. Review and deploy the two services defined in `render.yaml`.

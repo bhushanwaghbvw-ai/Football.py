@@ -3,6 +3,7 @@ services:
     name: aqm-scoreboard-api
     runtime: docker
     plan: free
+    region: singapore
     branch: Fit-1
     dockerfilePath: ./Dockerfile
     dockerContext: .
@@ -24,6 +25,7 @@ services:
     name: aqm-scoreboard-ui
     runtime: docker
     plan: free
+    region: singapore
     branch: Fit-1
     dockerfilePath: ./Dockerfile
     dockerContext: .

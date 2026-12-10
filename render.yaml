@@ -1,0 +1,46 @@
+services:
+  - type: web
+    name: aqm-scoreboard-api
+    runtime: docker
+    plan: free
+    region: singapore
+    branch: Fit-1
+    dockerfilePath: ./Dockerfile
+    dockerContext: .
+    dockerCommand: alembic -c api/alembic.ini upgrade head && uvicorn app.main:app --app-dir api --host 0.0.0.0 --port $PORT
+    healthCheckPath: /health/ready
+    envVars:
+      - key: APP_ENV
+        value: production
+      - key: DEBUG
+        value: "false"
+      - key: DATABASE_URL
+        sync: false
+      - key: JWT_SECRET
+        generateValue: true
+      - key: API_ALLOWED_ORIGINS
+        sync: false
+
+  - type: web
+    name: aqm-scoreboard-ui
+    runtime: docker
+    plan: free
+    region: singapore
+    branch: Fit-1
+    dockerfilePath: ./Dockerfile
+    dockerContext: .
+    dockerCommand: gunicorn config.wsgi:application --chdir ui --bind 0.0.0.0:$PORT --workers 2
+    healthCheckPath: /health/
+    envVars:
+      - key: APP_ENV
+        value: production
+      - key: DEBUG
+        value: "false"
+      - key: DJANGO_SECRET_KEY
+        generateValue: true
+      - key: DJANGO_ALLOWED_HOSTS
+        sync: false
+      - key: DJANGO_CSRF_TRUSTED_ORIGINS
+        sync: false
+      - key: API_BASE_URL
+        sync: false

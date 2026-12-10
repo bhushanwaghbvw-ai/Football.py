@@ -32,16 +32,21 @@ The implementation completed through Sprint 4 is the football-only first vertica
 
 The API health endpoints are `http://localhost:18001/health/live` and `http://localhost:18001/health/ready`. PostgreSQL is exposed only on the local loopback interface at port 5433 for development tools.
 
-## Render deployment target
+## Free demo deployment (Render + Neon)
 
-Create one Render PostgreSQL database and two Docker Web Services using the repository root as the Docker context and `Dockerfile` as the Dockerfile. Configure the services as follows:
+The root `render.yaml` defines free Render Docker Web Services for the FastAPI API and Django UI in Singapore, matching the recommended Neon region. It pins deployments to `Fit-1`, generates independent API/UI secrets, and prompts for environment-specific values rather than storing credentials in Git.
 
-| Service | Docker command | Health check |
-|---|---|---|
-| FastAPI API | `alembic -c api/alembic.ini upgrade head && uvicorn app.main:app --app-dir api --host 0.0.0.0 --port $PORT` | `/health/ready` |
-| Django UI | `gunicorn config.wsgi:application --chdir ui --bind 0.0.0.0:$PORT --workers 2` | `/health/` |
+1. Create a PostgreSQL project on [Neon](https://neon.com/) and copy its connection string. Use the direct connection string with SSL enabled.
+2. In Render, create a Blueprint from this GitHub repository and select the `Fit-1` branch. Review and deploy the two services defined in `render.yaml`.
+3. When prompted, set the API service's `DATABASE_URL` to the Neon connection string. Keep the generated `JWT_SECRET`.
+4. After both services have their Render URLs, set the API service's `API_ALLOWED_ORIGINS` to the UI URL, including `https://`.
+5. Set the UI service's `DJANGO_ALLOWED_HOSTS` to its Render hostname without `https://`, `DJANGO_CSRF_TRUSTED_ORIGINS` to the full UI URL including `https://`, and `API_BASE_URL` to the full API URL including `https://`. Keep the generated `DJANGO_SECRET_KEY`.
+6. Wait for the API health check at `/health/ready` and the UI health check at `/health/` to pass.
+7. Create the initial administrator from a trusted local machine after installing `requirements.txt`. Set temporary process environment values for `APP_ENV=production`, `DEBUG=false`, `DATABASE_URL` (Neon), the same `JWT_SECRET` as the API, `PYTHONPATH` to the repository's `api` directory, and `BOOTSTRAP_ADMIN_USERNAME` / `BOOTSTRAP_ADMIN_PASSWORD` (at least 12 characters). From the repository root, run `python -m app.bootstrap_admin`; then remove the temporary bootstrap credentials and database/secret variables. Never commit or share these values.
 
-Set `APP_ENV=production` and `DEBUG=false` on both services. On the API service, set `DATABASE_URL` to the Render database's internal connection string, generate a unique `JWT_SECRET`, and set `API_ALLOWED_ORIGINS` to the UI origin. On the UI service, generate a unique `DJANGO_SECRET_KEY`, set `DJANGO_ALLOWED_HOSTS` to its Render hostname, and set `API_BASE_URL` to the API service URL. Supply bootstrap admin credentials only for the one-time bootstrap command, then remove those variables.
+Share the public UI URL with viewers. Administrators and referees sign in at `/login/`; the administrator creates individual accounts for referees.
+
+This is a demo deployment, not a production recommendation: Render free services can sleep when idle and take about a minute to wake. Neon Free has usage and recovery limitations; retain independent backups before storing important tournament data. Check the current [Render free plan limitations](https://render.com/docs/free) and [Neon plans](https://neon.com/docs/introduction/plans) before deploying.
 
 ## Run tests
 

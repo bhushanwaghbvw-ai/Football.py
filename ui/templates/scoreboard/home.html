@@ -3,8 +3,8 @@
 {% block title %}AQM Tournament Scoreboard{% endblock %}
 
 {% block content %}
-    <h1>AQM Tournament Scoreboard</h1>
-    <p>Organize tournaments and follow fixtures across AQM branches.</p>
+    <h1>AQM Football Scoreboard</h1>
+    <p>Follow football matches across the currently configured grounds.</p>
     {% if request.session.role == "administrator" %}
         <p><a href="{% url 'user_list' %}">Manage accounts</a></p>
         <p><a href="{% url 'ground_management' %}">Manage grounds</a></p>
@@ -12,7 +12,36 @@
         <p><a href="{% url 'admin_match_list' %}">Manage fixtures</a></p>
     {% elif request.session.role == "referee" %}
         <p><a href="{% url 'referee_match_list' %}">Open your assigned fixtures</a></p>
+    {% endif %}
+    <h2>Football matches</h2>
+    <p>Tournament and multi-branch views are not available yet.</p>
+    {% if match_error %}
+        <p role="alert">{{ match_error }}</p>
+    {% elif matches %}
+        <table>
+            <thead>
+                <tr>
+                    <th scope="col">Match</th>
+                    <th scope="col">Score</th>
+                    <th scope="col">Ground</th>
+                    <th scope="col">Scheduled</th>
+                    <th scope="col">Status</th>
+                </tr>
+            </thead>
+            <tbody>
+                {% for match in matches %}
+                    <tr>
+                        <td>{{ match.home_team_name }} vs {{ match.away_team_name }}</td>
+                        <td>{{ match.home_score }} - {{ match.away_score }}</td>
+                        <td>{{ match.ground_name }}</td>
+                        <td>{{ match.scheduled_start_at }}</td>
+                        <td>{{ match.status|title }}</td>
+                    </tr>
+                {% endfor %}
+            </tbody>
+        </table>
+        <p>Refresh this page to see the latest score updates.</p>
     {% else %}
-        <p>Public tournament listings will appear here as tournament support is implemented.</p>
+        <p>No football matches have been scheduled yet.</p>
     {% endif %}
 {% endblock %}

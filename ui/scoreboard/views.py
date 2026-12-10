@@ -48,7 +48,38 @@ def role_required(role: str):
 
 
 def home(request: HttpRequest) -> HttpResponse:
-    return render(request, "scoreboard/home.html")
+    try:
+        response = requests.get(api_url("/api/matches"), timeout=5)
+    except requests.RequestException:
+        return render(
+            request,
+            "scoreboard/home.html",
+            {
+                "matches": [],
+                "match_error": "The score service is unavailable. Please try again.",
+            },
+        )
+
+    if response.status_code != 200:
+        return render(
+            request,
+            "scoreboard/home.html",
+            {"matches": [], "match_error": api_detail(response)},
+        )
+
+    try:
+        matches = response.json()
+    except ValueError:
+        return render(
+            request,
+            "scoreboard/home.html",
+            {
+                "matches": [],
+                "match_error": "The score service returned an invalid response.",
+            },
+        )
+
+    return render(request, "scoreboard/home.html", {"matches": matches})
 
 
 def health(_request: HttpRequest) -> JsonResponse:

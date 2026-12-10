@@ -9,12 +9,47 @@ class PublicAndLoginViewTests(SimpleTestCase):
     def setUp(self):
         self.client = Client(enforce_csrf_checks=True)
 
-    def test_home_is_public_and_shows_sprint_progress(self):
+    @patch("scoreboard.views.requests.get")
+    def test_home_is_public_and_shows_football_scores(self, mock_get):
+        mock_get.return_value.status_code = 200
+        mock_get.return_value.json.return_value = [
+            {
+                "home_team_name": "North FC",
+                "away_team_name": "South FC",
+                "home_score": 2,
+                "away_score": 1,
+                "ground_name": "Main Ground",
+                "scheduled_start_at": "2026-12-10T10:00:00Z",
+                "status": "live",
+            }
+        ]
+
         response = self.client.get(reverse("home"))
 
         self.assertEqual(response.status_code, 200)
-        self.assertContains(response, "AQM Tournament Scoreboard")
-        self.assertContains(response, "Public tournament listings")
+        self.assertContains(response, "AQM Football Scoreboard")
+        self.assertContains(response, "North FC vs South FC")
+        self.assertContains(response, "2 - 1")
+        self.assertContains(response, "Main Ground")
+        self.assertContains(response, "Live")
+
+    @patch("scoreboard.views.requests.get")
+    def test_home_shows_empty_state_when_no_matches_exist(self, mock_get):
+        mock_get.return_value.status_code = 200
+        mock_get.return_value.json.return_value = []
+
+        response = self.client.get(reverse("home"))
+
+        self.assertContains(response, "No football matches have been scheduled yet.")
+
+    @patch("scoreboard.views.requests.get")
+    def test_home_reports_score_service_unavailable(self, mock_get):
+        mock_get.side_effect = requests.ConnectionError
+
+        response = self.client.get(reverse("home"))
+
+        self.assertContains(response, "The score service is unavailable. Please try again.")
+        self.assertNotContains(response, "No football matches have been scheduled yet.")
 
     def test_ui_health_check(self):
         response = self.client.get(reverse("health"))

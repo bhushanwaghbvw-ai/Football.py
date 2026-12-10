@@ -1,9 +1,0 @@
-postgresql://neondb_owner:npg_Z4KrUDW2RLki@ep-noisy-rice-bi53dnvb-pooler.c-5.ap-southeast-1.aws.neon.tech/neondb?sslmode=require&channel_binding=require
-
-blue print id
-exs-dcd55ja9lscs73e3g5bg
-
-Service id
-srv-dcd5b0cipgvc73ab741g
-Url
-https://aqm-scoreboard-ui.onrender.com

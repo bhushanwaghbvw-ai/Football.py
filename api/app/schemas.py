@@ -1,3 +1,4 @@
+import re
 from datetime import datetime, timezone
 
 from pydantic import AwareDatetime, BaseModel, ConfigDict, Field, field_validator, model_validator
@@ -12,7 +13,10 @@ class LoginRequest(BaseModel):
     @field_validator("username")
     @classmethod
     def normalize_username(cls, value: str) -> str:
-        return value.strip().lower()
+        normalized = value.strip().lower()
+        if re.fullmatch(r"[+0-9\s().-]+", normalized):
+            return re.sub(r"[\s().-]", "", normalized)
+        return normalized
 
 
 class TokenResponse(BaseModel):
@@ -47,8 +51,36 @@ class UserResponse(BaseModel):
 
     id: int
     username: str
+    full_name: str | None
+    mobile_number: str | None
     role: Role
     is_active: bool
+
+
+class PublicRegistrationRequest(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    full_name: str = Field(min_length=1, max_length=100)
+    mobile_number: str = Field(min_length=8, max_length=32)
+    password: str = Field(min_length=12, max_length=256)
+
+    @field_validator("full_name")
+    @classmethod
+    def normalize_full_name(cls, value: str) -> str:
+        normalized = value.strip()
+        if not normalized:
+            raise ValueError("Enter your name.")
+        return normalized
+
+    @field_validator("mobile_number")
+    @classmethod
+    def normalize_mobile_number(cls, value: str) -> str:
+        normalized = re.sub(r"[\s().-]", "", value)
+        if not re.fullmatch(r"\+?[1-9]\d{7,14}", normalized):
+            raise ValueError(
+                "Enter 8-15 digits, with an optional leading + and country code."
+            )
+        return normalized
 
 
 class GroundCreate(BaseModel):

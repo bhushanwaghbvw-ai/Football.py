@@ -57,6 +57,67 @@ def test_login_rejects_bad_password_and_deactivated_account(client, test_databas
     assert deactivated.status_code == 401
 
 
+def test_public_registration_creates_viewer_and_allows_mobile_sign_in(client, test_database):
+    registration = client.post(
+        "/api/auth/register",
+        json={
+            "full_name": "  Alex Example  ",
+            "mobile_number": "+91 (98765) 43210",
+            "password": "A-strong-password-123",
+        },
+    )
+
+    assert registration.status_code == 201
+    assert registration.json()["full_name"] == "Alex Example"
+    assert registration.json()["mobile_number"] == "+919876543210"
+    assert registration.json()["username"] == "+919876543210"
+    assert registration.json()["role"] == "viewer"
+
+    with test_database.session_factory() as db:
+        user = db.scalar(select(User).where(User.mobile_number == "+919876543210"))
+        assert user is not None
+        assert user.password_hash != "A-strong-password-123"
+
+    login = client.post(
+        "/api/auth/login",
+        json={
+            "username": "+91 (98765) 43210",
+            "password": "A-strong-password-123",
+        },
+    )
+    assert login.status_code == 200
+
+
+def test_public_registration_rejects_duplicate_mobile_and_role_assignment(client):
+    payload = {
+        "full_name": "Alex Example",
+        "mobile_number": "9876543210",
+        "password": "A-strong-password-123",
+    }
+    assert client.post("/api/auth/register", json=payload).status_code == 201
+    duplicate = client.post("/api/auth/register", json=payload)
+    attempted_privilege = client.post(
+        "/api/auth/register",
+        json={**payload, "mobile_number": "9876543211", "role": "administrator"},
+    )
+
+    assert duplicate.status_code == 409
+    assert attempted_privilege.status_code == 422
+
+
+def test_public_registration_validates_mobile_and_password(client):
+    response = client.post(
+        "/api/auth/register",
+        json={
+            "full_name": "Alex Example",
+            "mobile_number": "123",
+            "password": "short",
+        },
+    )
+
+    assert response.status_code == 422
+
+
 def test_only_administrator_can_list_or_manage_accounts(client, test_database):
     create_account(test_database, "admin1", Role.ADMINISTRATOR)
     create_account(test_database, "ref1", Role.REFEREE)

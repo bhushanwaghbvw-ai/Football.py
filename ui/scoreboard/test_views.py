@@ -126,6 +126,83 @@ class PublicAndLoginViewTests(SimpleTestCase):
         self.assertRedirects(response, reverse("login"))
 
 
+class PublicSignupViewTests(SimpleTestCase):
+    def setUp(self):
+        self.client = Client(enforce_csrf_checks=True)
+
+    def test_login_page_welcomes_user_and_links_to_signup(self):
+        response = self.client.get(reverse("login"))
+
+        self.assertContains(response, "Welcome to AQM Scoreboard")
+        self.assertContains(response, "Don't have an account?")
+        self.assertContains(response, reverse("signup"))
+
+    @patch("scoreboard.views.requests.post")
+    def test_signup_creates_viewer_account_and_prompts_sign_in(self, mock_post):
+        mock_post.return_value = Mock(status_code=201)
+        signup_page = self.client.get(reverse("signup"))
+
+        response = self.client.post(
+            reverse("signup"),
+            {
+                "full_name": "Alex Example",
+                "mobile_number": "+91 (98765) 43210",
+                "password": "A-strong-password-123",
+                "password_confirm": "A-strong-password-123",
+            },
+            HTTP_X_CSRFTOKEN=signup_page.cookies["csrftoken"].value,
+            follow=True,
+        )
+
+        self.assertEqual(response.status_code, 200)
+        self.assertContains(response, "Your account is ready")
+        self.assertEqual(
+            mock_post.call_args.kwargs["json"],
+            {
+                "full_name": "Alex Example",
+                "mobile_number": "+919876543210",
+                "password": "A-strong-password-123",
+            },
+        )
+        self.assertNotIn("role", mock_post.call_args.kwargs["json"])
+
+    @patch("scoreboard.views.requests.post")
+    def test_signup_duplicate_mobile_displays_sign_in_guidance(self, mock_post):
+        mock_post.return_value = Mock(status_code=409)
+        signup_page = self.client.get(reverse("signup"))
+
+        response = self.client.post(
+            reverse("signup"),
+            {
+                "full_name": "Alex Example",
+                "mobile_number": "9876543210",
+                "password": "A-strong-password-123",
+                "password_confirm": "A-strong-password-123",
+            },
+            HTTP_X_CSRFTOKEN=signup_page.cookies["csrftoken"].value,
+        )
+
+        self.assertContains(response, "already exists. Please sign in.")
+
+    @patch("scoreboard.views.requests.post")
+    def test_signup_rejects_mismatched_passwords_without_api_call(self, mock_post):
+        signup_page = self.client.get(reverse("signup"))
+
+        response = self.client.post(
+            reverse("signup"),
+            {
+                "full_name": "Alex Example",
+                "mobile_number": "9876543210",
+                "password": "A-strong-password-123",
+                "password_confirm": "A-different-password-123",
+            },
+            HTTP_X_CSRFTOKEN=signup_page.cookies["csrftoken"].value,
+        )
+
+        self.assertContains(response, "The passwords do not match.")
+        mock_post.assert_not_called()
+
+
 class AccountManagementViewTests(SimpleTestCase):
     def setUp(self):
         self.client = Client(enforce_csrf_checks=True)

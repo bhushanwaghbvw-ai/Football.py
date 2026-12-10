@@ -16,6 +16,7 @@ from scoreboard.forms import (
     LoginForm,
     MatchForm,
     MatchStatusForm,
+    SignupForm,
     TeamForm,
     TeamUpdateForm,
     UpdateAccountForm,
@@ -177,6 +178,42 @@ def login_view(request: HttpRequest) -> HttpResponse:
     else:
         form = LoginForm()
     return render(request, "scoreboard/login.html", {"form": form})
+
+
+def signup_view(request: HttpRequest) -> HttpResponse:
+    if request.method == "POST":
+        form = SignupForm(request.POST)
+        if form.is_valid():
+            payload = {
+                "full_name": form.cleaned_data["full_name"],
+                "mobile_number": form.cleaned_data["mobile_number"],
+                "password": form.cleaned_data["password"],
+            }
+            try:
+                response = requests.post(
+                    api_url("/api/auth/register"),
+                    json=payload,
+                    timeout=5,
+                )
+            except requests.RequestException:
+                messages.error(request, "The sign-up service is unavailable. Please try again.")
+            else:
+                if response.status_code == 201:
+                    messages.success(
+                        request,
+                        "Welcome! Your account is ready. Sign in with your mobile number.",
+                    )
+                    return redirect("login")
+                if response.status_code == 409:
+                    messages.error(
+                        request,
+                        "An account with this mobile number already exists. Please sign in.",
+                    )
+                else:
+                    messages.error(request, api_detail(response))
+    else:
+        form = SignupForm()
+    return render(request, "scoreboard/signup.html", {"form": form})
 
 
 @require_POST

@@ -1,0 +1,22 @@
+{% extends "scoreboard/base.html" %}
+
+{% block title %}Create account - AQM Tournament Scoreboard{% endblock %}
+
+{% block content %}
+    <h1>Welcome to AQM Scoreboard</h1>
+    <h2>Create your account</h2>
+    <p>Sign up with your name and mobile number. Your mobile number will be your sign-in ID.</p>
+    <p>Mobile numbers are not verified by SMS in this version.</p>
+    <form method="post">
+        {% csrf_token %}
+        {{ form.non_field_errors }}
+        {% for field in form %}
+            <label for="{{ field.id_for_label }}">{{ field.label }}</label>
+            {{ field }}
+            {% if field.help_text %}<small>{{ field.help_text }}</small>{% endif %}
+            {{ field.errors }}
+        {% endfor %}
+        <button type="submit">Create account</button>
+    </form>
+    <p>Already have an account? <a href="{% url 'login' %}">Sign in</a>.</p>
+{% endblock %}

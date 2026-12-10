@@ -48,13 +48,13 @@ Configure AQM's three current branches initially, but allow administrators to ad
 4. FUNCTIONAL REQUIREMENTS
 
 FR-001 Authentication
-The system shall allow administrators and referees to sign in and sign out using their accounts.
+The system shall allow administrators and referees to sign in and sign out using their accounts. A registered viewer shall be able to sign in using the mobile number used at registration.
 
 FR-002 Role-based authorization
 The system shall enforce permissions on the server for every protected operation. Hiding a control in the user interface shall not be considered sufficient authorization.
 
 FR-003 Account administration
-The system shall allow administrators to create and deactivate accounts and assign roles. Deactivated accounts shall not be able to sign in.
+The system shall allow administrators to create and deactivate accounts and assign roles. A public registration form shall allow a new user to create a viewer account using a display name, unique mobile number, and password. Public registration shall never assign administrator or referee roles. Deactivated accounts shall not be able to sign in.
 
 FR-004 Ground management
 The system shall allow administrators to create, view, edit, and deactivate grounds within branches. A ground shall have a name unique within its branch and may have an optional location/description.
@@ -139,7 +139,8 @@ The system shall allow fixtures across multiple branches and sports to be schedu
 5.4 User
 - Unique identifier
 - Display name
-- Unique login identifier (email or username; selection to be confirmed)
+- Optional mobile number, unique when provided
+- Unique login identifier (username for administrator/referee accounts; normalized mobile number for self-registered viewer accounts)
 - Securely hashed password for accounts that authenticate
 - Role and active/deactivated state
 - Created/updated timestamps
@@ -251,6 +252,8 @@ AC-009 A tournament can contain separate chess, tennis, and football competition
 
 AC-010 Fixtures in different sports and branches can be scheduled and updated concurrently without mixing their teams or results.
 
+AC-011 A new user can create a viewer account with a name, unique mobile number, and password, then sign in using that mobile number. Public registration cannot grant administrator or referee access, duplicate mobile numbers are rejected, and the UI clearly states that SMS verification is not available.
+
 9. OPEN QUESTIONS
 
 - Should viewers be public, or must they sign in?
@@ -261,5 +264,5 @@ AC-010 Fixtures in different sports and branches can be scheduled and updated co
 - Which match rules are required (halves, match clock, stoppage time, extra time, penalties)?
 - Should referees be able to record cards and substitutions in the MVP, or only goals and status changes?
 - Should administrators be able to override a match conflict, and should an override require a reason?
-- Which login identifier should be used: email, username, or both?
+- Should administrator and referee accounts also use mobile numbers for sign-in? Self-registered viewer accounts use their normalized mobile number; privileged accounts continue to use their assigned usernames.
 - What expected peak number of simultaneous grounds, matches, referees, and viewers should guide capacity planning?

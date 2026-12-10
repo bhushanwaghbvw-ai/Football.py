@@ -37,6 +37,8 @@ class User(Base):
 
     id: Mapped[int] = mapped_column(Integer, primary_key=True)
     username: Mapped[str] = mapped_column(String(64), unique=True, index=True, nullable=False)
+    full_name: Mapped[str | None] = mapped_column(String(100))
+    mobile_number: Mapped[str | None] = mapped_column(String(16), unique=True, index=True)
     password_hash: Mapped[str] = mapped_column(String(512), nullable=False)
     role: Mapped[Role] = mapped_column(
         SqlEnum(Role, native_enum=False, length=32),

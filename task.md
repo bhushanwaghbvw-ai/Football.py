@@ -35,6 +35,11 @@ Description: Implement account and role operations in FastAPI; provide Django UI
 Depends on: T-001, T-003
 Acceptance: Deactivated users cannot authenticate; API-side authorization restricts role assignment to administrators.
 
+T-029 [x] Adding public viewer sign-up
+Description: Add a public Django sign-up form and FastAPI registration endpoint for a name, unique mobile number, and password. Create viewer accounts only, support mobile-number sign-in, and persist user profile fields through an Alembic migration.
+Depends on: T-005
+Acceptance: A new user can register and sign in with their mobile number; duplicate numbers are rejected; public registration cannot assign privileged roles; the UI states that mobile numbers are not SMS-verified.
+
 T-006 [x] Implement ground and team management
 Description: Add ground and team operations through FastAPI, including uniqueness validation and active/deactivated states, with Django administrator views consuming the API.
 Depends on: T-003, T-005
@@ -154,7 +159,7 @@ Depends on: T-002, T-003, T-020, T-025, T-026, T-027, T-028
 Acceptance: Deployment and recovery steps are documented and a restore is verified.
 
 T-024 [ ] Complete MVP acceptance review
-Description: Run the acceptance scenarios AC-001 through AC-010 from requirements.text with administrator, official, and viewer accounts.
+Description: Run the acceptance scenarios AC-001 through AC-011 from requirements.text with administrator, official, and viewer accounts.
 Depends on: T-011, T-014, T-016, T-018, T-019, T-021, T-022, T-023, T-025, T-026, T-027, T-028
 Acceptance: All acceptance scenarios pass or have explicit release-blocking issues recorded.
 
@@ -165,7 +170,7 @@ D-002 Which tournament formats and seasons are required at launch (round robin, 
 D-003 Sport-result rules: which tennis set/tiebreak rules and chess team/board aggregation should be supported?
 D-004 Should individual chess players and tennis singles/doubles entrants be supported in a later release?
 D-005 Can administrators override a ground conflict, and must a reason be recorded? Current implementation assumes yes, requires a reason, and records the override; confirm this policy before production.
-D-006 Login identifier: email, username, or both?
+D-006 Privileged account login identifier: administrator/referee accounts continue to use assigned usernames; self-registered viewers use their normalized mobile number.
 D-007 Expected peak concurrent grounds, matches, referees, and viewers?
 D-008 What are the names of AQM's three initial branches, and should users/officials be branch-scoped?
 D-009 How should existing football teams, grounds, matches, and audit history be mapped to branches during migration?

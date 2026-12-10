@@ -270,6 +270,14 @@ class PublicSignupViewTests(SimpleTestCase):
         mock_post.return_value = Mock(status_code=201)
         signup_page = self.client.get(reverse("signup"))
 
+        self.assertContains(signup_page, '<label for="signup-role">Role</label>', html=True)
+        self.assertContains(
+            signup_page,
+            '<select id="signup-role" disabled><option selected>Viewer</option></select>',
+            html=True,
+        )
+        self.assertContains(signup_page, "Public sign-up creates Viewer accounts only.")
+
         response = self.client.post(
             reverse("signup"),
             {
@@ -277,6 +285,7 @@ class PublicSignupViewTests(SimpleTestCase):
                 "mobile_number": "+91 (98765) 43210",
                 "password": "A-strong-password-123",
                 "password_confirm": "A-strong-password-123",
+                "role": "administrator",
             },
             HTTP_X_CSRFTOKEN=signup_page.cookies["csrftoken"].value,
             follow=True,
@@ -381,6 +390,33 @@ class AccountManagementViewTests(SimpleTestCase):
 
         self.assertRedirects(response, reverse("user_list"))
         self.assertEqual(mock_post.call_args.kwargs["headers"]["Authorization"], "Bearer admin-token")
+        self.assertEqual(
+            mock_post.call_args.kwargs["json"],
+            {
+                "username": "ref2",
+                "password": "New-Secure-Password-123",
+                "role": "referee",
+            },
+        )
+
+    @patch("scoreboard.views.requests.get")
+    def test_admin_account_form_lists_roles_with_correct_spelling(self, mock_get):
+        mock_get.return_value = Mock(status_code=200)
+        mock_get.return_value.json.return_value = [
+            {"id": 2, "username": "ref2", "role": "referee", "is_active": True}
+        ]
+
+        response = self.client.get(reverse("user_list"))
+
+        self.assertContains(response, '<label for="new-role">Role</label>', html=True)
+        role_select = response.content.decode().split(
+            '<select id="new-role" name="role">', 1
+        )[1].split("</select>", 1)[0]
+        self.assertLess(
+            role_select.index(">Administrator</option>"),
+            role_select.index(">Viewer</option>"),
+        )
+        self.assertLess(role_select.index(">Viewer</option>"), role_select.index(">Referee</option>"))
 
     @patch("scoreboard.views.requests.get")
     @patch("scoreboard.views.requests.post")

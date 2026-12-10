@@ -4,8 +4,8 @@ from django import forms
 
 ROLE_CHOICES = (
     ("administrator", "Administrator"),
-    ("referee", "Referee"),
     ("viewer", "Viewer"),
+    ("referee", "Referee"),
 )
 
 

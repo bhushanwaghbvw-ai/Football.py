@@ -13,9 +13,9 @@
         <input id="new-password" name="password" type="password" minlength="12" maxlength="256" required>
         <label for="new-role">Role</label>
         <select id="new-role" name="role">
-            <option value="referee">Referee</option>
-            <option value="viewer">Viewer</option>
             <option value="administrator">Administrator</option>
+            <option value="viewer">Viewer</option>
+            <option value="referee">Referee</option>
         </select>
         <button type="submit">Create account</button>
     </form>
@@ -32,7 +32,7 @@
                         <td>{{ user.full_name|default:"Not provided" }}</td>
                         <td>{{ user.username }}</td>
                         <td>{{ user.mobile_number|default:"Not provided" }}</td>
-                        <td>{{ user.role }}</td>
+                        <td>{{ user.role|title }}</td>
                         <td>{% if user.is_active %}Active{% else %}Deactivated{% endif %}</td>
                         <td>
                             <form method="post" action="{% url 'update_user' user.id %}" class="actions">
@@ -40,8 +40,8 @@
                                 <label for="role-{{ user.id }}">Role</label>
                                 <select id="role-{{ user.id }}" name="role">
                                     <option value="administrator" {% if user.role == "administrator" %}selected{% endif %}>Administrator</option>
-                                    <option value="referee" {% if user.role == "referee" %}selected{% endif %}>Referee</option>
                                     <option value="viewer" {% if user.role == "viewer" %}selected{% endif %}>Viewer</option>
+                                    <option value="referee" {% if user.role == "referee" %}selected{% endif %}>Referee</option>
                                 </select>
                                 <label for="active-{{ user.id }}">Active</label>
                                 <input id="active-{{ user.id }}" type="checkbox" name="is_active" value="on" {% if user.is_active %}checked{% endif %}>

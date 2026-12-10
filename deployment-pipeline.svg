@@ -1,0 +1,126 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1440" height="920" viewBox="0 0 1440 920" role="img" aria-labelledby="title description">
+  <title id="title">AQM Scoreboard deployment pipeline</title>
+  <desc id="description">Feature branch changes pass review, tests, and a security gate before merging to main and deploying the API and UI to Render with Neon PostgreSQL.</desc>
+  <defs>
+    <linearGradient id="header" x1="0" x2="1" y1="0" y2="1">
+      <stop offset="0" stop-color="#102a43"/>
+      <stop offset="1" stop-color="#155e75"/>
+    </linearGradient>
+    <marker id="arrow" markerWidth="10" markerHeight="10" refX="8" refY="5" orient="auto">
+      <path d="M0,0 L10,5 L0,10 z" fill="#52738a"/>
+    </marker>
+    <style>
+      text { font-family: "Segoe UI", Arial, sans-serif; fill: #172b3a; }
+      .title { fill: #ffffff; font-size: 30px; font-weight: 700; }
+      .subtitle { fill: #d7e8f2; font-size: 15px; }
+      .step { fill: #ffffff; stroke: #b7c9d6; stroke-width: 2; rx: 14; }
+      .step-title { font-size: 17px; font-weight: 700; }
+      .detail { fill: #526878; font-size: 13px; }
+      .arrow { stroke: #52738a; stroke-width: 3; fill: none; marker-end: url(#arrow); }
+      .section { font-size: 18px; font-weight: 700; fill: #24485e; }
+      .panel { fill: #f3f8fb; stroke: #c7d7e1; stroke-width: 1.5; rx: 14; }
+      .api { fill: #e7f2fc; stroke: #70a5d1; stroke-width: 2; rx: 14; }
+      .ui { fill: #e8f7f1; stroke: #73b89b; stroke-width: 2; rx: 14; }
+      .db { fill: #fff3da; stroke: #dda941; stroke-width: 2; }
+      .warning { fill: #fff0ed; stroke: #d8705e; stroke-width: 2; rx: 14; }
+      .note { fill: #fff8df; stroke: #ddb84e; stroke-width: 1.5; rx: 12; }
+      .small { font-size: 12px; }
+    </style>
+  </defs>
+
+  <rect width="1440" height="920" fill="#f7fafc"/>
+  <rect width="1440" height="112" fill="url(#header)"/>
+  <text class="title" x="48" y="52">AQM SCOREBOARD | DELIVERY PIPELINE</text>
+  <text class="subtitle" x="50" y="82">Build, verify, deploy, and monitor the Django UI + FastAPI API</text>
+
+  <text class="section" x="48" y="150">1. Change and release flow</text>
+
+  <rect class="step" x="42" y="178" width="168" height="112"/>
+  <text class="step-title" x="60" y="211">Feature branch</text>
+  <text class="detail" x="60" y="239">feature/&lt;change&gt;</text>
+  <text class="detail" x="60" y="260">Commit source only</text>
+
+  <path class="arrow" d="M214 234 H239"/>
+  <rect class="step" x="246" y="178" width="168" height="112"/>
+  <text class="step-title" x="264" y="211">Pull request</text>
+  <text class="detail" x="264" y="239">Review changes</text>
+  <text class="detail" x="264" y="260">Target: main</text>
+
+  <path class="arrow" d="M418 234 H443"/>
+  <rect class="step" x="450" y="178" width="168" height="112"/>
+  <text class="step-title" x="468" y="211">CI checks</text>
+  <text class="detail" x="468" y="239">pytest + Django tests</text>
+  <text class="detail" x="468" y="260">Fail = stop merge</text>
+
+  <path class="arrow" d="M622 234 H647"/>
+  <rect class="warning" x="654" y="178" width="168" height="112"/>
+  <text class="step-title" x="672" y="211">Security gate</text>
+  <text class="detail" x="672" y="239">No credentials in Git</text>
+  <text class="detail" x="672" y="260">Clean history first</text>
+
+  <path class="arrow" d="M826 234 H851"/>
+  <rect class="step" x="858" y="178" width="168" height="112"/>
+  <text class="step-title" x="876" y="211">Merge to main</text>
+  <text class="detail" x="876" y="239">Approved changes</text>
+  <text class="detail" x="876" y="260">Single release branch</text>
+
+  <path class="arrow" d="M1030 234 H1055"/>
+  <rect class="step" x="1062" y="178" width="168" height="112"/>
+  <text class="step-title" x="1080" y="211">Render deploy</text>
+  <text class="detail" x="1080" y="239">API + UI services</text>
+  <text class="detail" x="1080" y="260">Current: manual deploy</text>
+
+  <path class="arrow" d="M1234 234 H1259"/>
+  <rect class="step" x="1266" y="178" width="132" height="112"/>
+  <text class="step-title" x="1283" y="211">Smoke test</text>
+  <text class="detail" x="1283" y="239">Health checks</text>
+  <text class="detail" x="1283" y="260">Open scoreboard</text>
+
+  <text class="section" x="48" y="354">2. Render services and database</text>
+
+  <rect class="api" x="82" y="382" width="352" height="166"/>
+  <text class="step-title" x="108" y="416">Render API service</text>
+  <text class="detail" x="108" y="444">Docker build → api/start_api.sh</text>
+  <text class="detail" x="108" y="467">Alembic migrations → FastAPI</text>
+  <text class="detail" x="108" y="490">Health: /health/ready</text>
+  <text class="detail" x="108" y="522">Runs match, account, and score APIs</text>
+
+  <path class="arrow" d="M438 465 H515"/>
+  <ellipse class="db" cx="622" cy="423" rx="96" ry="25"/>
+  <path class="db" d="M526 423 V510 C526 524 569 536 622 536 C675 536 718 524 718 510 V423"/>
+  <ellipse class="db" cx="622" cy="510" rx="96" ry="25"/>
+  <path d="M526 423 C526 437 569 449 622 449 C675 449 718 437 718 423" fill="none" stroke="#dda941" stroke-width="2"/>
+  <text class="step-title" x="571" y="477">Neon DB</text>
+  <text class="detail" x="561" y="497">PostgreSQL</text>
+  <text class="small" x="562" y="564">DATABASE_URL in Render env</text>
+
+  <path class="arrow" d="M720 465 H797"/>
+  <rect class="ui" x="804" y="382" width="352" height="166"/>
+  <text class="step-title" x="830" y="416">Render UI service</text>
+  <text class="detail" x="830" y="444">Django + Gunicorn</text>
+  <text class="detail" x="830" y="467">Reads data from the API</text>
+  <text class="detail" x="830" y="490">Health: /health/</text>
+  <text class="detail" x="830" y="522">Public: aqm-scoreboard-ui.onrender.com</text>
+
+  <path class="arrow" d="M1160 465 H1210"/>
+  <rect class="panel" x="1218" y="405" width="180" height="118"/>
+  <text class="step-title" x="1240" y="444">Viewers</text>
+  <text class="detail" x="1240" y="471">Public scoreboard</text>
+  <text class="detail" x="1240" y="494">Admins/referees sign in</text>
+
+  <rect class="note" x="82" y="598" width="609" height="92"/>
+  <text class="step-title" x="106" y="630">Secrets stay out of Git</text>
+  <text class="detail" x="106" y="655">Store DATABASE_URL, JWT_SECRET, and DJANGO_SECRET_KEY in Render settings.</text>
+  <text class="detail" x="106" y="676">Rotate any exposed database password; never paste it into source files.</text>
+
+  <rect class="warning" x="718" y="598" width="680" height="92"/>
+  <text class="step-title" x="742" y="630">Current release blocker</text>
+  <text class="detail" x="742" y="655">An old Fit-1 commit contains the exposed Neon credential. Rotate it and purge</text>
+  <text class="detail" x="742" y="676">the credential from Git history before merging branches or deploying.</text>
+
+  <rect class="panel" x="82" y="724" width="1316" height="118"/>
+  <text class="step-title" x="106" y="760">Current deployment notes</text>
+  <text class="detail" x="106" y="787">Render services currently use Fit-1. Because the repository is public, deploys may need a manual “Deploy latest commit”.</text>
+  <text class="detail" x="106" y="812">For automation: connect the repository to Render, deploy from main, and require CI checks before merge.</text>
+  <text class="small" x="48" y="882">AQM Tournament Scoreboard • pipeline overview • keep provider credentials private</text>
+</svg>
